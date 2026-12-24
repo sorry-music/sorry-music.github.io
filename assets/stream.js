@@ -4,17 +4,21 @@
 // background playback. Both AAC copies have their playback index at the front.
 function albumDelivery(audio) {
   const network = navigator.connection;
+  const wechat = /MicroMessenger|WeChat/i.test(navigator.userAgent);
   const supportsAAC = !!audio.canPlayType('audio/mp4; codecs="mp4a.40.2"');
   function limited() {
-    if (network?.saveData || /^(slow-)?2g$/.test(network?.effectiveType) ||
-        (network?.downlink>0 && network.downlink<.24)) return true;
-    // Some in-app browsers expose no connection hints. Use completed,
-    // uncached same-origin downloads, excluding connection setup and TTFB.
+    if (network?.saveData || /^(slow-2g|2g|3g)$/.test(network?.effectiveType) ||
+        (network?.downlink>0 && network.downlink<.5) || network?.rtt>=550) return true;
+    // Start conservatively in WeChat when the device gives no usable estimate.
+    if (wechat && !network?.effectiveType && !network?.downlink) return true;
+    // Check the route to the album too. A fast local connection can still
+    // have a slow transfer or a long wait for the first byte from this host.
     if (!performance.getEntriesByType) return false;
     const page=performance.getEntriesByType('navigation')[0];
     const photo=performance.getEntriesByType('resource').find(e=>e.name.includes('/assets/cover-photo.webp'));
     return [page,photo].some(e=>e?.transferSize>0 && e.encodedBodySize>32000 &&
-      e.responseStart>0 && e.responseEnd-e.responseStart>e.encodedBodySize/23);
+      e.responseStart>0 && (e.responseEnd-e.responseStart>e.encodedBodySize/30 ||
+      (wechat && e.requestStart>0 && e.responseStart-e.requestStart>1800)));
   }
   let economy = false, warm = null, objectURL = null;
   function sources(track) {

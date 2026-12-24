@@ -28,8 +28,13 @@ const player = (() => {
   let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
   let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
   let resumeAt=0, firstPlay=0, lastStall=-Infinity;
-  let recoveryTimer=0, buffering=false;
+  let recoveryTimer=0, buffering=false, reconnected=false;
+  function clearStall() {
+    clearTimeout(stallTimer);
+    stallTimer=0;
+  }
   function cancelRecovery() {
+    clearStall();
     clearTimeout(recoveryTimer);
     buffering=false;
   }
@@ -158,7 +163,6 @@ const player = (() => {
   }
   function pause() {
     cancelRecovery();
-    clearTimeout(stallTimer);
     wantsPlay = false;
     song.pause();
     document.body.classList.remove('playing');
@@ -170,13 +174,14 @@ const player = (() => {
       if (available.length) select(available[0],true);
       return;
     }
-    if (failure || song.error) return select(index,true);
+    if (failure || song.error) return select(index,true,false,song.currentTime || resumeAt);
     if (song.ended) return select(index,true);
     clearNotice();
     wantsPlay = true;
     updateButtons();
     song.preload = 'auto';
     const started = revision;
+    watchStall();
     try { await song.play() }
     catch (error) {
       if (started!==revision || !wantsPlay || error.name==='AbortError') return;
@@ -194,7 +199,6 @@ const player = (() => {
     lastPosition=null;
     cancelRecovery();
     revision++;
-    clearTimeout(stallTimer);
     loadTime=performance.now();
     loadedQuickly=false;
     firstPlay=0;
@@ -227,15 +231,41 @@ const player = (() => {
       if (heard>Number(localStorage.getItem(secondsKey))) localStorage.setItem(secondsKey,String(heard));
     } catch { /* Counting still works without storage. */ }
   }
+  function canReduce() {
+    return urls[sourceIndex]===current()?.web?.[128] && urls[sourceIndex+1]===current()?.web?.[80];
+  }
+  // A pending play() can hang before metadata, or after the smallest copy
+  // stops arriving. Retry that copy once without replaying the intro.
+  function watchStall(delay=5200) {
+    clearStall();
+    if (!wantsPlay || buffering || !urls.length || location.protocol==='file:') return;
+    const token=revision;
+    stallTimer=setTimeout(()=>{
+      stallTimer=0;
+      if (token!==revision || !wantsPlay || song.paused || song.ended ||
+          (!song.seeking && song.readyState>=3)) return;
+      if (navigator.onLine===false) return;
+      if (canReduce()) return recover();
+      if (reconnected) {
+        pause();
+        report(false);
+        return;
+      }
+      reconnected=true;
+      const src=urls[sourceIndex];
+      const retry=src+(src.includes('?') ? '&' : '?')+'retry=1';
+      loadURL(delivery.take(retry),song.currentTime || resumeAt);
+    },delay);
+  }
   function recover() {
-    clearTimeout(stallTimer);
+    clearStall();
     if (sourceIndex+1>=urls.length) { report(false); return }
     const at=song.currentTime || resumeAt;
     const src=urls[++sourceIndex];
     if (src===current()?.web?.[80]) delivery.reduce();
     loadURL(delivery.take(src),at,at>0 && firstPlay-loadTime>3600);
   }
-  function select(i, start=false, automatic=false) {
+  function select(i, start=false, automatic=false, at=0) {
     if (i===bonusIndex && !hasBonus()) return;
     document.dispatchEvent(new Event('trackchange'));
     if (!automatic) pause();
@@ -243,6 +273,7 @@ const player = (() => {
     index=i;
     urls=delivery.sources(current());
     sourceIndex=0;
+    reconnected=false;
     resumeAt=0;
     seekTime=-Infinity;
     failure=false;
@@ -254,7 +285,7 @@ const player = (() => {
       song.load();
       return;
     }
-    loadURL(delivery.take(urls[0]));
+    loadURL(delivery.take(urls[0]),at);
   }
   function skip(delta) {
     const n = available.length;
@@ -340,9 +371,14 @@ const player = (() => {
   });
   for (const event of ['loadedmetadata','timeupdate','seeked','durationchange']) song.addEventListener(event,progress);
   song.addEventListener('timeupdate',warmNext);
+  song.addEventListener('progress',()=>{
+    // Leave a slow transfer alone while bytes keep arriving. Once playback
+    // has started a sustained underrun can still switch to the smaller copy.
+    if (stallTimer && (!firstPlay || !canReduce())) watchStall();
+  });
   song.onplaying = () => {
-    clearTimeout(stallTimer);
     if (song.paused) return;
+    clearStall();
     if (!firstPlay) firstPlay=performance.now();
     resumeAt=0;
     wantsPlay = true;
@@ -351,34 +387,39 @@ const player = (() => {
   };
   song.onpause = () => {
     if (!song.paused || song.error || song.ended) return;
-    clearTimeout(stallTimer);
+    clearStall();
     wantsPlay = false;
     document.body.classList.remove('playing');
     updateButtons();
   };
   song.onseeking = () => {
     lastPosition=null;
-    clearTimeout(stallTimer);
+    watchStall();
     seekTime=performance.now();
   };
   song.onwaiting = () => {
     document.body.classList.remove('playing');
     updateButtons();
-    clearTimeout(stallTimer);
-    if (!wantsPlay || song.seeking || song.currentTime<.25 || performance.now()-seekTime<1500 ||
-        urls[sourceIndex]!==current()?.web?.[128] || urls[sourceIndex+1]!==current()?.web?.[80]) return;
-    const token=revision, now=performance.now();
+    const now=performance.now();
+    if (!firstPlay || song.seeking || now-seekTime<1500) return watchStall();
+    if (!canReduce()) return watchStall(1800);
     // An isolated underrun may recover immediately. Short but recurring
     // starvation, or a very slow first read, calls for the smaller copy.
     const stressed=now-lastStall<12000 || firstPlay-loadTime>3600;
     lastStall=now;
-    stallTimer=setTimeout(()=>{
-      if (token===revision && wantsPlay && !song.paused && !song.seeking && song.readyState<3 && navigator.onLine!==false)
-        recover();
-    },stressed ? 180 : 1400);
+    watchStall(stressed ? 180 : 1400);
   };
   song.onerror = () => {
-    if (song.error && song.hasAttribute('src')) recover();
+    if (!song.error || !song.hasAttribute('src')) return;
+    // An offline request says nothing about which file is playable. Keep
+    // the listener's intent until connectivity returns or they press pause.
+    if (wantsPlay && navigator.onLine===false) {
+      cancelRecovery();
+      document.body.classList.remove('playing');
+      updateButtons();
+      return;
+    }
+    recover();
   };
   seek.oninput = () => jump(Number(seek.value));
   seek.onkeydown = e => {
@@ -403,7 +444,13 @@ const player = (() => {
   }
   // Keep first-tap playback synchronous even before the live catalog arrives.
   if (embedded) catalog(embedded);
-  window.addEventListener('online',check);
+  window.addEventListener('online',()=>{
+    if (wantsPlay && song.error) {
+      if (canReduce()) recover();
+      else loadURL(delivery.take(urls[sourceIndex]),song.currentTime || resumeAt);
+    } else if (wantsPlay && song.readyState<3) watchStall(1200);
+    else check();
+  });
   check();
   return {
     choose(i) {

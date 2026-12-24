@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#e5dfd1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="一张送给你的圣诞唱片。">
-  <meta property="og:title" content="A Star Is Bored · aichtrl boy">
-  <meta property="og:description" content="一张送给你的圣诞唱片。">
+  <meta name="description" content="A Star Is Bored · aichtrl boy">
+  <meta property="og:title" content="圣诞快乐！">
+  <meta property="og:description" content="A Star Is Bored · aichtrl boy">
   <meta property="og:type" content="music.album">
   <meta property="og:site_name" content="SORRY MUSIC">
   <meta property="og:url" content="https://sorry-music.github.io/">
@@ -17,7 +17,7 @@
   <meta property="og:image:height" content="1500">
   <meta property="og:image:alt" content="A Star Is Bored · aichtrl boy">
   <link rel="canonical" href="https://sorry-music.github.io/">
-  <title>A Star Is Bored · aichtrl boy</title>
+  <title>圣诞快乐！</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGZpbGw9IiMwOTJiMjEiIGN4PSI1MCIgY3k9IjUwIiByPSI1MCIvPjxwYXRoIGZpbGw9IiNmZmMyNjYiIGQ9Ik01MCA5TDYyIDM1IDkxIDM5IDcwIDU5IDc1IDg3IDUwIDczIDI1IDg3IDMwIDU5IDkgMzkgMzggMzVaIi8+PC9zdmc+">
   <link rel="apple-touch-icon" href="assets/cover.jpg?v=e726bf2c3e99">
   <style>* { box-sizing:border-box }
@@ -526,17 +526,21 @@ const SleevePaths = {"signature":"<g aria-label=\"A Star Is Bored\" transform=\"
 // background playback. Both AAC copies have their playback index at the front.
 function albumDelivery(audio) {
   const network = navigator.connection;
+  const wechat = /MicroMessenger|WeChat/i.test(navigator.userAgent);
   const supportsAAC = !!audio.canPlayType('audio/mp4; codecs="mp4a.40.2"');
   function limited() {
-    if (network?.saveData || /^(slow-)?2g$/.test(network?.effectiveType) ||
-        (network?.downlink>0 && network.downlink<.24)) return true;
-    // Some in-app browsers expose no connection hints. Use completed,
-    // uncached same-origin downloads, excluding connection setup and TTFB.
+    if (network?.saveData || /^(slow-2g|2g|3g)$/.test(network?.effectiveType) ||
+        (network?.downlink>0 && network.downlink<.5) || network?.rtt>=550) return true;
+    // Start conservatively in WeChat when the device gives no usable estimate.
+    if (wechat && !network?.effectiveType && !network?.downlink) return true;
+    // Check the route to the album too. A fast local connection can still
+    // have a slow transfer or a long wait for the first byte from this host.
     if (!performance.getEntriesByType) return false;
     const page=performance.getEntriesByType('navigation')[0];
     const photo=performance.getEntriesByType('resource').find(e=>e.name.includes('/assets/cover-photo.webp'));
     return [page,photo].some(e=>e?.transferSize>0 && e.encodedBodySize>32000 &&
-      e.responseStart>0 && e.responseEnd-e.responseStart>e.encodedBodySize/23);
+      e.responseStart>0 && (e.responseEnd-e.responseStart>e.encodedBodySize/30 ||
+      (wechat && e.requestStart>0 && e.responseStart-e.requestStart>1800)));
   }
   let economy = false, warm = null, objectURL = null;
   function sources(track) {
@@ -605,8 +609,13 @@ const player = (() => {
   let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
   let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
   let resumeAt=0, firstPlay=0, lastStall=-Infinity;
-  let recoveryTimer=0, buffering=false;
+  let recoveryTimer=0, buffering=false, reconnected=false;
+  function clearStall() {
+    clearTimeout(stallTimer);
+    stallTimer=0;
+  }
   function cancelRecovery() {
+    clearStall();
     clearTimeout(recoveryTimer);
     buffering=false;
   }
@@ -735,7 +744,6 @@ const player = (() => {
   }
   function pause() {
     cancelRecovery();
-    clearTimeout(stallTimer);
     wantsPlay = false;
     song.pause();
     document.body.classList.remove('playing');
@@ -747,13 +755,14 @@ const player = (() => {
       if (available.length) select(available[0],true);
       return;
     }
-    if (failure || song.error) return select(index,true);
+    if (failure || song.error) return select(index,true,false,song.currentTime || resumeAt);
     if (song.ended) return select(index,true);
     clearNotice();
     wantsPlay = true;
     updateButtons();
     song.preload = 'auto';
     const started = revision;
+    watchStall();
     try { await song.play() }
     catch (error) {
       if (started!==revision || !wantsPlay || error.name==='AbortError') return;
@@ -771,7 +780,6 @@ const player = (() => {
     lastPosition=null;
     cancelRecovery();
     revision++;
-    clearTimeout(stallTimer);
     loadTime=performance.now();
     loadedQuickly=false;
     firstPlay=0;
@@ -804,15 +812,41 @@ const player = (() => {
       if (heard>Number(localStorage.getItem(secondsKey))) localStorage.setItem(secondsKey,String(heard));
     } catch { /* Counting still works without storage. */ }
   }
+  function canReduce() {
+    return urls[sourceIndex]===current()?.web?.[128] && urls[sourceIndex+1]===current()?.web?.[80];
+  }
+  // A pending play() can hang before metadata, or after the smallest copy
+  // stops arriving. Retry that copy once without replaying the intro.
+  function watchStall(delay=5200) {
+    clearStall();
+    if (!wantsPlay || buffering || !urls.length || location.protocol==='file:') return;
+    const token=revision;
+    stallTimer=setTimeout(()=>{
+      stallTimer=0;
+      if (token!==revision || !wantsPlay || song.paused || song.ended ||
+          (!song.seeking && song.readyState>=3)) return;
+      if (navigator.onLine===false) return;
+      if (canReduce()) return recover();
+      if (reconnected) {
+        pause();
+        report(false);
+        return;
+      }
+      reconnected=true;
+      const src=urls[sourceIndex];
+      const retry=src+(src.includes('?') ? '&' : '?')+'retry=1';
+      loadURL(delivery.take(retry),song.currentTime || resumeAt);
+    },delay);
+  }
   function recover() {
-    clearTimeout(stallTimer);
+    clearStall();
     if (sourceIndex+1>=urls.length) { report(false); return }
     const at=song.currentTime || resumeAt;
     const src=urls[++sourceIndex];
     if (src===current()?.web?.[80]) delivery.reduce();
     loadURL(delivery.take(src),at,at>0 && firstPlay-loadTime>3600);
   }
-  function select(i, start=false, automatic=false) {
+  function select(i, start=false, automatic=false, at=0) {
     if (i===bonusIndex && !hasBonus()) return;
     document.dispatchEvent(new Event('trackchange'));
     if (!automatic) pause();
@@ -820,6 +854,7 @@ const player = (() => {
     index=i;
     urls=delivery.sources(current());
     sourceIndex=0;
+    reconnected=false;
     resumeAt=0;
     seekTime=-Infinity;
     failure=false;
@@ -831,7 +866,7 @@ const player = (() => {
       song.load();
       return;
     }
-    loadURL(delivery.take(urls[0]));
+    loadURL(delivery.take(urls[0]),at);
   }
   function skip(delta) {
     const n = available.length;
@@ -917,9 +952,14 @@ const player = (() => {
   });
   for (const event of ['loadedmetadata','timeupdate','seeked','durationchange']) song.addEventListener(event,progress);
   song.addEventListener('timeupdate',warmNext);
+  song.addEventListener('progress',()=>{
+    // Leave a slow transfer alone while bytes keep arriving. Once playback
+    // has started a sustained underrun can still switch to the smaller copy.
+    if (stallTimer && (!firstPlay || !canReduce())) watchStall();
+  });
   song.onplaying = () => {
-    clearTimeout(stallTimer);
     if (song.paused) return;
+    clearStall();
     if (!firstPlay) firstPlay=performance.now();
     resumeAt=0;
     wantsPlay = true;
@@ -928,34 +968,39 @@ const player = (() => {
   };
   song.onpause = () => {
     if (!song.paused || song.error || song.ended) return;
-    clearTimeout(stallTimer);
+    clearStall();
     wantsPlay = false;
     document.body.classList.remove('playing');
     updateButtons();
   };
   song.onseeking = () => {
     lastPosition=null;
-    clearTimeout(stallTimer);
+    watchStall();
     seekTime=performance.now();
   };
   song.onwaiting = () => {
     document.body.classList.remove('playing');
     updateButtons();
-    clearTimeout(stallTimer);
-    if (!wantsPlay || song.seeking || song.currentTime<.25 || performance.now()-seekTime<1500 ||
-        urls[sourceIndex]!==current()?.web?.[128] || urls[sourceIndex+1]!==current()?.web?.[80]) return;
-    const token=revision, now=performance.now();
+    const now=performance.now();
+    if (!firstPlay || song.seeking || now-seekTime<1500) return watchStall();
+    if (!canReduce()) return watchStall(1800);
     // An isolated underrun may recover immediately. Short but recurring
     // starvation, or a very slow first read, calls for the smaller copy.
     const stressed=now-lastStall<12000 || firstPlay-loadTime>3600;
     lastStall=now;
-    stallTimer=setTimeout(()=>{
-      if (token===revision && wantsPlay && !song.paused && !song.seeking && song.readyState<3 && navigator.onLine!==false)
-        recover();
-    },stressed ? 180 : 1400);
+    watchStall(stressed ? 180 : 1400);
   };
   song.onerror = () => {
-    if (song.error && song.hasAttribute('src')) recover();
+    if (!song.error || !song.hasAttribute('src')) return;
+    // An offline request says nothing about which file is playable. Keep
+    // the listener's intent until connectivity returns or they press pause.
+    if (wantsPlay && navigator.onLine===false) {
+      cancelRecovery();
+      document.body.classList.remove('playing');
+      updateButtons();
+      return;
+    }
+    recover();
   };
   seek.oninput = () => jump(Number(seek.value));
   seek.onkeydown = e => {
@@ -980,7 +1025,13 @@ const player = (() => {
   }
   // Keep first-tap playback synchronous even before the live catalog arrives.
   if (embedded) catalog(embedded);
-  window.addEventListener('online',check);
+  window.addEventListener('online',()=>{
+    if (wantsPlay && song.error) {
+      if (canReduce()) recover();
+      else loadURL(delivery.take(urls[sourceIndex]),song.currentTime || resumeAt);
+    } else if (wantsPlay && song.readyState<3) watchStall(1200);
+    else check();
+  });
   check();
   return {
     choose(i) {
