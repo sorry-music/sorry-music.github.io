@@ -302,6 +302,11 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #slip button:active { transform:scale(.95) }
 #slip button svg { width:53%; height:53%; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round; fill:none }
 #slip .collapse { grid-area:close; justify-self:center; width:36px; height:36px }
+@media (hover:none), (pointer:coarse), (max-width:600px) {
+  #slip .collapse { display:none }
+  #slip { grid-template-columns:minmax(0,1fr); grid-template-areas:"info" "seek" "keys" }
+  #slip.wide { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"info keys" "seek keys" }
+}
 #slip .refresh { grid-area:keys; justify-self:center; color:var(--red); border:1px solid }
 #slip .refresh:disabled svg { animation:spin 1.1s linear infinite }
 .transport {
