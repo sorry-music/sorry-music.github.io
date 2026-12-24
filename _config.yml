@@ -1,0 +1,6 @@
+title: A Star Is Bored
+encoding: utf-8
+theme: null
+plugins: []
+exclude:
+  - tracks/README.md

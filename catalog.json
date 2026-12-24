@@ -1,0 +1,22 @@
+---
+layout: null
+---
+{%- assign artwork = site.static_files | where: 'name', 'cover.jpg' | first -%}
+{
+  "release": "{{ site.time | date: '%s' }}",
+  "artwork": {{ artwork.path | jsonify }},
+  "files": [
+    {%- assign comma = false -%}
+    {%- for file in site.static_files -%}
+      {%- assign expected = '/tracks/' | append: file.name -%}
+      {%- assign format = file.extname | downcase -%}
+      {%- if file.path == expected -%}
+        {%- if format == '.mp3' or format == '.m4a' -%}
+          {%- if comma -%},{%- endif -%}
+          {{- file.name | jsonify -}}
+          {%- assign comma = true -%}
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+  ]
+}
