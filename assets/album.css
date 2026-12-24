@@ -53,7 +53,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 }
 #pool, #album { font-size:var(--size) }
 #album, .leaf, #edges, #seam { transform-style:preserve-3d }
-#album, .leaf, #pool { will-change:transform }
+#album, .leaf, #pool, #seam { will-change:transform }
 .leaf { pointer-events:none }
 .paper:not([inert]) { pointer-events:auto }
 .leaf, .paper, #edges, .sheet, .paper::before, .paper::after, .shade, .cover, .print, #record > span {
@@ -216,7 +216,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
   cursor:grab; pointer-events:none; overflow:hidden;
   will-change:transform;
 }
-#record::before, #record::after {
+#record::before, #record .record-shade {
   content:""; position:absolute; inset:0; border-radius:50%; pointer-events:none;
 }
 #record::before {
@@ -236,9 +236,9 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #record > .grip {
   z-index:4; left:var(--handle); pointer-events:auto;
 }
-#record::after {
+#record .record-shade {
   background:linear-gradient(90deg,#000c,#0008 76%,transparent 91%);
-  opacity:var(--shadow,0); will-change:opacity;
+  opacity:0; will-change:opacity;
 }
 #record .label {
   z-index:2; inset:32.4%; border-radius:50%; background:#b22b20;
@@ -315,11 +315,16 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 .wide .transport { gap:clamp(5px,1.9cqw,18px); border-left:1px solid #97794855; padding-left:1.9cqw }
 #slip .transport svg { fill:currentColor; stroke-width:1.2 }
 #slip [data-do=play] {
-  color:#fff2d5; background-color:#a32a20;
+  color:#fff2d5; background-color:#a32a20; position:relative;
   box-shadow:0 0 0 1px #8f1a0b, inset 0 0 0 1.25px #efcb9070, 0 1px 2px #49311536;
 }
 #slip [data-do=play]:focus-visible { outline-color:#ffe3a0 }
 #slip [data-do=play][aria-busy=true] svg { opacity:.52 }
+#slip [data-do=play][aria-busy=true]::after {
+  content:""; position:absolute; inset:3px; border-radius:50%;
+  border:2px solid transparent; border-top-color:#ffe4a6; pointer-events:none;
+  animation:spin .85s linear .25s infinite;
+}
 .progress {
   grid-area:seek; display:flex; align-items:center; gap:10px;
   font:600 clamp(11px,3.3cqw,13px)/1 Arial,sans-serif; color:#3e4435; font-variant-numeric:tabular-nums;

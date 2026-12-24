@@ -14,7 +14,7 @@ const player = (() => {
   const valid = seconds => Number.isFinite(seconds) && seconds > 0;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
   let index = -1, available = [], expected = 0, revealed = false;
-  let revision = 0, activeRequest, objectURL, wantsPlay = false, loading = false;
+  let revision = 0, activeRequest, objectURL, stream, wantsPlay = false, loading = false;
   let lastRelease, checking = false, timer, failure = false;
   const current = () => index === tracks.length ? bonus : tracks[index];
   const between = () => current() === bonus && !revealed;
@@ -57,7 +57,7 @@ const player = (() => {
       navigator.mediaSession.metadata = new MediaMetadata({
         title, artist:shown.artist || 'aichtrl boy', album:'A Star Is Bored',
         artwork:location.protocol==='file:' ? [] :
-          [{src:new URL('assets/cover.jpg?v=e726bf2c3e99',document.baseURI).href,sizes:'1500x1500',type:'image/jpeg'}]
+          [{src:new URL('assets/media.jpg',document.baseURI).href,sizes:'360x360',type:'image/jpeg'}]
       });
     }
     if (!ready && !checking) message.textContent = '这首歌暂未收录。';
@@ -136,6 +136,8 @@ const player = (() => {
     if (!automatic) expected = 0;
     const request = ++revision;
     activeRequest?.abort();
+    stream?.stop();
+    stream = null;
     pause();
     song.removeAttribute('src');
     song.load();
@@ -164,6 +166,19 @@ const player = (() => {
           if (revision !== request) return;
           src = objectURL = URL.createObjectURL(data);
         } finally { clearTimeout(timeout) }
+      } else if (location.protocol === 'https:' || location.protocol === 'http:') {
+        try {
+          stream = openMp3Stream(song,track,!start,()=>{
+            if (request !== revision) return;
+            stream = null;
+            revision++;
+            const at = song.currentTime;
+            song.src = track.src;
+            if (at > 0) song.currentTime = at;
+            if (wantsPlay) play();
+          });
+          if (stream) src = stream.url;
+        } catch { stream = null }
       }
       loading = false;
       song.src = src;
@@ -219,6 +234,7 @@ const player = (() => {
     // Pages assigns its own build timestamp. Match the artwork and envelope
     // to the recording by filename, then check its decoded duration below.
     const audio = embedded?.audio;
+    const previous = current()?.src?.split('?')[0];
     for (const track of [...tracks,bonus]) {
       const file = data.files.filter(f=>typeof f==='string' && f.startsWith(track.id) &&
         /^0[1-5](?:[ ._、–—-][^/\\]*)?\.(mp3|m4a)$/i.test(f)).sort((a,b)=>a.length-b.length)[0];
@@ -227,11 +243,13 @@ const player = (() => {
       track.duration = audio?.[file]?.duration;
       track.levels = audio?.[file]?.levels;
       track.artist = audio?.[file]?.artist;
+      track.seek = audio?.[file]?.seek;
     }
     if (!tracks[0].src || !tracks[3].src) bonus.src = '';
     available = tracks.flatMap((track,i)=>track.src ? [i] : []);
-    if (index>=0) select(index);
-    else if (!slip.inert && available.length) select(available[0]);
+    if (index>=0) {
+      if (current().src.split('?')[0] !== previous) select(index);
+    } else if (!slip.inert && available.length) select(available[0]);
   }
   async function check() {
     if (checking || wantsPlay || song.currentTime>0) return;
@@ -242,7 +260,7 @@ const player = (() => {
     try {
       if (location.protocol==='file:') catalog(embedded);
       else {
-        const response = await fetch('catalog.json?v=e726bf2c3e99',{cache:'no-store',signal:controller.signal});
+        const response = await fetch('catalog.json?v='+embedded.release,{cache:'no-cache',signal:controller.signal});
         if (!response.ok) throw Error('Missing catalog');
         catalog(await response.json());
       }
@@ -279,7 +297,11 @@ const player = (() => {
     document.body.classList.remove('playing');
     updateButtons();
   };
-  song.onerror = () => { if (song.error && song.hasAttribute('src')) report(false) };
+  song.onerror = () => {
+    if (!song.error || !song.hasAttribute('src')) return;
+    if (stream) stream.fail();
+    else report(false);
+  };
   seek.oninput = () => jump(Number(seek.value));
   seek.onkeydown = e => {
     if (e.key==='ArrowLeft' || e.key==='ArrowRight') {

@@ -3,6 +3,9 @@
   const el = id => document.getElementById(id);
   const desk = el('desk'), album = el('album'), pool = el('pool');
   const left = el('left'), right = el('right'), record = el('record');
+  const recordShade = document.createElement('span');
+  recordShade.className = 'record-shade';
+  record.append(recordShade);
   const slip = el('slip'), seam = el('seam'), edges = el('edges');
   const front = el('front'), back = el('back'), songs = el('songs'), liner = el('liner');
   const media = matchMedia('(prefers-reduced-motion: reduce)');
@@ -118,14 +121,34 @@
   const px = n => n.toFixed(3) + 'px';
   const css = (name, value) => desk.style.setProperty(name, value);
   let tall, closed, opened, withSlip, size, depth, peek, slipH, pulled, travel;
+  let viewportWidth, viewportHeight;
   // fold -1 = front, 0 = open, 1 = back. Both cover panels hinge on the long edges of the spine.
   const spineRatio = .022;
   const pose = {fold:-1, turn:0, pull:0, listen:0, lift:0};
   let face = -1, listening = false, busy = false, gesture, frame, intro;
   let suppressClick = false, dragFrame = 0;
+  // The page already includes both photographs. Upgrade only the visible one
+  // after decode, never clear the print while a detail request is in flight.
+  const frontPhoto = front.querySelector('.cover'), backPhoto = back.querySelector('.plate img');
+  function detail(img) {
+    if (!img.dataset.detail || img.dataset.upgrading || navigator.connection?.saveData) return;
+    img.dataset.upgrading = '1';
+    const hi = new Image();
+    hi.fetchPriority = 'low';
+    hi.decoding = 'async';
+    hi.src = img.dataset.detail;
+    hi.decode().then(() => {
+      img.src = hi.src;
+      delete img.dataset.detail;
+    }).catch(() => { delete img.dataset.upgrading });
+  }
   function measure() {
     const w = desk.clientWidth, h = desk.clientHeight;
+    if (w === viewportWidth && h === viewportHeight) return;
+    viewportWidth = w;
+    viewportHeight = h;
     tall = h > w;
+    album.classList.toggle('vertical',tall);
     peek = mix(.18, .33, clamp((w / h - .5) / .9));
     closed = Math.min(w * .884 / (.975+peek), h * .765, 690);
     opened = tall ? Math.min(.889*w,.902*h/(2+spineRatio),552) : Math.min(.906*w/(2+spineRatio),.844*h,630);
@@ -144,6 +167,12 @@
     closed = Math.round(closed);
     opened = Math.round(opened);
     withSlip = Math.round(withSlip);
+    // Set the texture size once per viewport. Folding and opening the controls
+    // now change transforms only, including on the last frame of a turn.
+    size = Math.max(closed,opened);
+    depth = Math.max(6, Math.round(size*spineRatio/2)*2);
+    css('--size',px(size));
+    css('--depth',px(depth));
     css('--slip-width',px(slipW));
     css('--slip-height',px(slipH));
     desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
@@ -162,13 +191,6 @@
     const foldHeight = Math.sin(Math.PI*shut);
     const width = mix(mix(closed, mix(opened,withSlip,listen), 1-tucked),pulled,pull) * (1-.065*foldHeight*foldHeight);
     const atRest = (shut === 1 || !shut) && !turn && !lift && !pull && (listen === 1 || !listen);
-    // Snap the artwork to its final pixel grid instead of leaving text on a scaled texture.
-    if (!size || (atRest && size !== Math.round(width))) {
-      size = Math.round(width);
-      depth = Math.max(6, Math.round(size*spineRatio/2)*2);
-      css('--size',px(size));
-      css('--depth',px(depth));
-    }
     const scale = width / size;
     const tilt = mix(-4.3*side*cosine*tucked, -1.7*side, pull);
     // The pocket opens on the right. Turning about X keeps it on that side.
@@ -176,8 +198,8 @@
     let cx = -(vertical ? 1 : side)*width*offset;
     let cy = -width*.009 - listen*slipH*.49;
     if (atRest && !shut) {
-      const x0 = (desk.clientWidth - (tall ? size : 2*size+depth)) / 2;
-      const y0 = (desk.clientHeight - (tall ? 2*size+depth : size)) / 2;
+      const x0 = (viewportWidth - (tall ? width : 2*width+scale*depth)) / 2;
+      const y0 = (viewportHeight - (tall ? 2*width+scale*depth : width)) / 2;
       cx = Math.round(x0) - x0;
       cy = Math.round(y0+cy) - y0;
     }
@@ -185,7 +207,6 @@
     const poseAt = 'translate3d('+px(cx)+','+px(cy)+','+px(z)+') rotateZ('+tilt+'deg)';
     const rotate = degrees => vertical ? 'rotateX('+(-degrees)+'deg)' : 'rotateY('+degrees+'deg)';
     album.style.transform = poseAt+' '+rotate(angle)+' scale3d('+scale+','+scale+','+scale+')';
-    album.classList.toggle('vertical',vertical);
 
     // Rotate the spine by half the fold angle. Its two ends are the pivots of
     // the two boards, even in mid-air, so the binding can never drift off a leaf.
@@ -197,7 +218,7 @@
     left.style.transform = along(pivot-halfSpan-size/2, -halfRise)+' '+rotate(Math.max(0,-fold)*180);
     right.style.transform = along(pivot+halfSpan+size/2, halfRise)+' '+rotate(-Math.max(0,fold)*180);
     seam.style.transform = along(pivot,0)+(vertical ? ' rotateZ(90deg)' : '')+' rotateY('+(-90*fold)+'deg)';
-    edges.hidden = open > 0;
+    if (edges.hidden !== (open > 0)) edges.hidden = open > 0;
     edges.classList.toggle('reverse',side < 0);
     const shadow = .36*foldHeight;
     shades.forEach((s,i) => {
@@ -217,7 +238,7 @@
     // supplies its pivot, perspective and both axes of rotation. It only slides.
     const extension = mix(peek*(1+lift*.14)*tucked,travel,pull);
     record.style.transform = 'translate3d('+px(size*extension)+',0,'+px(depth/2)+')';
-    record.style.setProperty('--shadow',tucked*(1-pull)*.55);
+    recordShade.style.opacity = tucked*(1-pull)*.55;
     record.classList.toggle('verso',fold > .5);
 
     slip.style.visibility = listen > 0 ? 'visible' : 'hidden';
@@ -276,6 +297,7 @@
     stopIntro();
     if (busy) return;
     busy = true;
+    if (next) detail(next > 0 ? backPhoto : frontPhoto);
     if (next) player.pause();
     const finish = () => {
       settle(next,listen,options.keyboard);
@@ -429,6 +451,9 @@
   measure();
   settle(-1,false);
   desk.classList.add('ready');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (face === -1 && !busy) detail(frontPhoto);
+  }));
   new ResizeObserver(measure).observe(desk);
   if (!media.matches) {
     intro = setTimeout(() => {
