@@ -303,7 +303,7 @@ const player = (() => {
     refreshList();
     if (index>=0) {
       if (current().src.split('?')[0] !== previous) select(available.includes(index) ? index : (available[0] ?? 0));
-    } else if (!slip.inert && available.length) select(available[0]);
+    } else if (!slip.hasAttribute('inert') && available.length) select(available[0]);
   }
   async function check() {
     if (checking || wantsPlay || song.currentTime>0) return;

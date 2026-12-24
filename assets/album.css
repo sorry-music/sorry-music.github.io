@@ -424,3 +424,34 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 @media (prefers-reduced-motion:reduce) {
   #latch .brass, #songs .song-hit::after, .cue-disc { transition:none }
 }
+
+/* The WeChat Android view uses only the visible sides of this pressing. */
+.wx-android #desk { perspective:none }
+.wx-android #album, .wx-android .leaf, .wx-android #pool, .wx-android #seam,
+.wx-android #record, .wx-android #record .record-shade {
+  transform-style:flat; will-change:auto;
+}
+.wx-android .paper { backface-visibility:visible; -webkit-backface-visibility:visible }
+.wx-android #album .outside { transform:none }
+.wx-android body::after, .wx-android .paper::before,
+.wx-android #slip::before, .wx-android #record .label::after { mix-blend-mode:normal }
+.wx-android #album .paper::before { opacity:.048 }
+.wx-android #album #back::before { opacity:.048 }
+.wx-android #front .imprint { filter:none }
+.wx-android #edges, .wx-android #seam > *, .wx-android #seam::before,
+.wx-android .shade, .wx-android .paper { display:none }
+.wx-android #seam { background:linear-gradient(90deg,#0b251b,#244234 22%,#05180f 52%,#19372a 89%,#081c13) }
+.wx-android [data-face=front] #front, .wx-android [data-face=back] #back,
+.wx-android [data-face=inside] .paper.inside { display:block; pointer-events:auto }
+.wx-android #left, .wx-android #back { z-index:1 }
+.wx-android #desk:not([data-face=inside]) #record .label { animation:none }
+.wx-android #latch input {
+  z-index:2; top:50%; left:50%; height:44px; margin:0; padding:0; border:0;
+  transform:translate(-50%,-50%) rotate(90deg); transform-origin:center;
+  appearance:none; -webkit-appearance:none; touch-action:none; cursor:ns-resize;
+  pointer-events:auto; opacity:0;
+}
+.wx-android #latch input::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:48px; height:44px;
+}
+.wx-android #latch:focus-within .brass { box-shadow:0 1px 2px #31200a60,inset 0 0 0 1px #ffe8ac }
