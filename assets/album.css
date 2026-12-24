@@ -228,8 +228,10 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #record > span { pointer-events:none }
 /* The visible rim is the handle. Only hit testing is restricted, never the image. */
 #record > .grip {
-  z-index:4; left:var(--handle); pointer-events:auto;
+  z-index:4; left:var(--handle); height:40%; top:30%; bottom:auto;
+  pointer-events:auto; cursor:pointer;
 }
+[data-face=inside] #record > .grip, .turning #record > .grip { pointer-events:none }
 #record .record-shade {
   background:linear-gradient(90deg,#000c,#0008 76%,transparent 91%);
   opacity:0; will-change:opacity;
@@ -401,57 +403,6 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #songs g.queued path:first-child { opacity:0 }
 #songs g.queued path:nth-child(2) { fill:#ffcd79 }
 #songs .song-hit[aria-pressed=true]::before { display:none }
-#record > .grip {
-  display:grid; place-items:center; cursor:pointer;
-  height:40%; top:30%; bottom:auto;
-}
-.cue-disc {
-  display:grid; place-items:center; border:1px solid #f8d28b9c;
-  border-radius:50%; width:clamp(21px,.079em,35px); aspect-ratio:1;
-  box-shadow:inset 0 0 3px #17171095,0 .5px 2px #0a0c0b99;
-  background:#13180e6b; color:#fde2a7; transition:opacity .15s; pointer-events:none;
-}
-.cue-disc svg { width:74%; height:74%; fill:currentColor }
-.running .cue-disc path { display:none }
-.running .cue-disc::before {
-  content:""; grid-area:1/1; width:31%; height:41%;
-  background:linear-gradient(to right,currentColor 35%,transparent 35% 65%,currentColor 65%);
-}
-.running .cue-disc svg { display:none }
-[data-face=inside] #record > .grip, .turning #record > .grip { opacity:0; pointer-events:none }
-#record.verso .cue-disc { scale:-1 1 }
-.vertical #record.verso .cue-disc { scale:1 -1 }
 @media (prefers-reduced-motion:reduce) {
-  #latch .brass, #songs .song-hit::after, .cue-disc { transition:none }
+  #latch .brass, #songs .song-hit::after { transition:none }
 }
-
-/* The WeChat Android view uses only the visible sides of this pressing. */
-.wx-android #desk { perspective:none }
-.wx-android #album, .wx-android .leaf, .wx-android #pool, .wx-android #seam,
-.wx-android #record, .wx-android #record .record-shade {
-  transform-style:flat; will-change:auto;
-}
-.wx-android .paper { backface-visibility:visible; -webkit-backface-visibility:visible }
-.wx-android #album .outside { transform:none }
-.wx-android body::after, .wx-android .paper::before,
-.wx-android #slip::before, .wx-android #record .label::after { mix-blend-mode:normal }
-.wx-android #album .paper::before { opacity:.048 }
-.wx-android #album #back::before { opacity:.048 }
-.wx-android #front .imprint { filter:none }
-.wx-android #edges, .wx-android #seam > *, .wx-android #seam::before,
-.wx-android .shade, .wx-android .paper { display:none }
-.wx-android #seam { background:linear-gradient(90deg,#0b251b,#244234 22%,#05180f 52%,#19372a 89%,#081c13) }
-.wx-android [data-face=front] #front, .wx-android [data-face=back] #back,
-.wx-android [data-face=inside] .paper.inside { display:block; pointer-events:auto }
-.wx-android #left, .wx-android #back { z-index:1 }
-.wx-android #desk:not([data-face=inside]) #record .label { animation:none }
-.wx-android #latch input {
-  z-index:2; top:50%; left:50%; height:44px; margin:0; padding:0; border:0;
-  transform:translate(-50%,-50%) rotate(90deg); transform-origin:center;
-  appearance:none; -webkit-appearance:none; touch-action:none; cursor:ns-resize;
-  pointer-events:auto; opacity:0;
-}
-.wx-android #latch input::-webkit-slider-thumb {
-  appearance:none; -webkit-appearance:none; width:48px; height:44px;
-}
-.wx-android #latch:focus-within .brass { box-shadow:0 1px 2px #31200a60,inset 0 0 0 1px #ffe8ac }

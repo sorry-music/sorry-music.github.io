@@ -10,25 +10,6 @@
   const front = el('front'), back = el('back'), songs = el('songs'), liner = el('liner');
   const latch = el('latch'), thumb = latch.querySelector('.brass'), rail = latch.querySelector('.slot');
   const media = matchMedia('(prefers-reduced-motion: reduce)');
-  // On Android WeChat keep the rail separate from the painted album. No
-  // pointer capture, animated 3D stack or per-frame hinge updates in this path.
-  const ua = navigator.userAgent || '';
-  const flat = /MicroMessenger|WeChat/i.test(ua) && /Android|HarmonyOS|OpenHarmony/i.test(ua);
-  let slider, scrubbing = false;
-  if (flat) {
-    document.documentElement.classList.add('wx-android');
-    slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = 0;
-    slider.max = 200;
-    slider.value = 0;
-    for (const key of ['role','aria-valuemin','aria-valuemax','aria-valuenow','tabindex']) latch.removeAttribute(key);
-    for (const key of ['aria-label','aria-orientation','aria-valuetext','aria-controls']) {
-      slider.setAttribute(key,latch.getAttribute(key));
-      latch.removeAttribute(key);
-    }
-    latch.append(slider);
-  }
   const svgTag = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
   function print(parent, paths, box = '0 0 1200 1200') {
     const svg = svgTag('svg');
@@ -172,12 +153,12 @@
   const limit = value => Math.max(-1, Math.min(1, value));
   const nearest = value => Math.abs(value) < .5 ? 0 : Math.sign(value);
   function positionThumb(fold) {
-    thumb.style.transform = 'translateY('+px(reach*fold)+')';
+    thumb.style.transform = 'translate3d(0,'+px(reach*fold)+',0)';
     const stop = nearest(fold);
     if (marked === stop) return;
     marked = stop;
-    if (!flat) latch.setAttribute('aria-valuenow', String(stop+2));
-    (slider || latch).setAttribute('aria-valuetext', ['封面','内页','封底'][stop+1]);
+    latch.setAttribute('aria-valuenow', String(stop+2));
+    latch.setAttribute('aria-valuetext', ['封面','内页','封底'][stop+1]);
   }
   // The page already includes both photographs. Upgrade only the visible one
   // after decode, never clear the print while a detail request is in flight.
@@ -201,7 +182,6 @@
     const slot = rail.getBoundingClientRect();
     railCenter = slot.top + slot.height/2;
     reach = (slot.height - thumb.offsetHeight)/2;
-    if (flat) slider.style.width=px(latch.getBoundingClientRect().height);
     // Reserve finger room beside both the jacket and the exposed vinyl.
     const railLane = desk.getBoundingClientRect().right-latch.getBoundingClientRect().left;
     inset = Math.max(0,railLane+5-viewport*.038)/2;
@@ -234,29 +214,8 @@
     css('--depth',px(depth));
     css('--slip-width',px(slipW));
     css('--slip-height',px(slipH));
-    if (!flat) desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
+    desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
     draw();
-  }
-
-  // Lay the visible artwork directly on the table. Reuse the same printed
-  // faces, hit regions, player and record, and keep the record on the right.
-  function drawFlat(fold,listen,width,scale,cx,cy,tilt) {
-    const closed=!!fold;
-    const position='translate('+px(cx)+','+px(cy)+') rotate('+tilt+'deg)';
-    album.style.transform=position+' scale('+scale+')';
-    const span=closed ? 1 : 2+depth/size;
-    pool.style.transform=position+' scale('+(scale*(tall?1:span))+','+(scale*(tall?span:1))+')';
-    const axis=tall ? 'translateY(' : 'translateX(';
-    const gap=closed ? 0 : (size+depth)/2;
-    left.style.transform=axis+px(-gap)+')';
-    right.style.transform=axis+px(gap)+')';
-    seam.hidden=closed;
-    seam.style.transform=tall ? 'rotate(90deg)' : 'none';
-    record.style.transform='translateX('+px(closed ? size*peek : 0)+')';
-    recordShade.style.opacity=closed ? '.55' : '0';
-    const anchor=closed ? width*.522+slipGap : width*(tall ? 1+depth/(2*size) : .5)-2;
-    slip.style.visibility=listen ? 'visible' : 'hidden';
-    slip.style.transform='translate('+px(-inset)+','+px(cy+anchor)+')';
   }
 
   function draw() {
@@ -272,7 +231,7 @@
     const scale = width / size;
     const tilt = (-4.3+2.25*listen)*side*tucked;
     const offset = (peek - .042)*.45*tucked*(vertical ? tucked : 1);
-    let cx = -(flat || vertical ? 1 : side)*width*offset;
+    let cx = -(vertical ? 1 : side)*width*offset;
     let cy = -width*.009 - listen*(slipH*.49+tucked*slipGap*.5);
     if (atRest && !shut) {
       const x0 = (viewportWidth - (tall ? width : 2*width+scale*depth)) / 2;
@@ -281,7 +240,6 @@
       cy = Math.round(y0+cy) - y0;
     }
     cx -= inset;
-    if (flat) return drawFlat(fold,listen,width,scale,cx,cy,tilt);
     const poseAt = 'translate3d('+px(cx)+','+px(cy)+',0) rotateZ('+tilt+'deg)';
     const rotate = degrees => vertical ? 'rotateX('+(-degrees)+'deg)' : 'rotateY('+degrees+'deg)';
     album.style.transform = poseAt+' scale3d('+scale+','+scale+','+scale+')';
@@ -343,14 +301,13 @@
     setInactive(liner,face!==0);
     setInactive(slip,!listening);
     desk.dataset.face = ['front','inside','back'][face+1];
-    if (flat && !scrubbing) slider.value=(face+1)*100;
     record.setAttribute('aria-label',face ? (player.running ? '暂停唱片' : '播放唱片') : listening ? '收起播放控制' : '打开唱片播放器');
     desk.classList.remove('turning');
     record.setAttribute('aria-expanded', String(playingView));
     record.setAttribute('aria-controls','slip');
     if (focus) {
       if (document.activeElement?.closest('[inert]') || document.activeElement === document.body)
-        (slider || latch).focus({preventScroll:true});
+        latch.focus({preventScroll:true});
     }
   }
   function animate(duration, sample, done) {
@@ -392,7 +349,7 @@
       busy = false;
       options.finished?.();
     };
-    if (flat || (!distance && pose.listen === +listen)) return finish();
+    if (!distance && pose.listen === +listen) return finish();
     const duration = options.snap ? 100+220*distance : distance ? 215+305*distance : 270;
     tween({fold:next,listen:+listen},duration,options.snap ? out : distance ? glide : smooth,finish);
   }
@@ -421,7 +378,7 @@
       status.setAttribute('role','status');
       desk.append(status);
       requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
-      if (flat || media.matches || !rows[bonusIndex].row.animate) return;
+      if (media.matches || !rows[bonusIndex].row.animate) return;
       const timing = {duration:465,easing:'cubic-bezier(.22,.74,.32,1)'};
       rows.slice(0,bonusIndex).forEach(({row},i)=>{
         const from = 444+i*150, to = 421+i*123;
@@ -480,31 +437,6 @@
   // Only the rail moves the jacket. Dragging a thumb keeps the finger's
   // offset from its centre, including when catching an unfinished animation.
   const foldAt = (y,offset=0) => limit((y-railCenter-offset)/reach);
-  if (flat) {
-    // Native input owns this one gesture. At most two face swaps for a
-    // full pass. A small dead band avoids toggling on a boundary.
-    slider.addEventListener('input',()=>{
-      if (!scrubbing) {
-        disarm();
-        scrubbing=true;
-      }
-      const value=Number(slider.value)/100-1;
-      const next=nearest(value);
-      if (next!==face && Math.abs(value-face)>.54) settle(next,listening);
-      positionThumb(value);
-    });
-    function park() {
-      if (!scrubbing) return;
-      scrubbing=false;
-      const next=nearest(Number(slider.value)/100-1);
-      if (face!==next) settle(next,listening);
-      slider.value=(next+1)*100;
-      positionThumb(next);
-      if (next===1) detail(backPhoto);
-    }
-    for (const type of ['change','touchend','touchcancel','pointercancel','blur']) slider.addEventListener(type,park);
-    document.addEventListener('visibilitychange',park);
-  }
   function navigate(next, keyboard = false) {
     if (gesture || next === destination) return;
     interrupt();
@@ -540,7 +472,6 @@
   },{passive:false});
 
   desk.addEventListener('pointerdown',event=>{
-    if (flat && event.target.closest('#latch')) return;
     if (!event.isPrimary || event.button!==0 || gesture) return;
     suppressClick = false;
     const target = event.target;

@@ -250,8 +250,10 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #record > span { pointer-events:none }
 /* The visible rim is the handle. Only hit testing is restricted, never the image. */
 #record > .grip {
-  z-index:4; left:var(--handle); pointer-events:auto;
+  z-index:4; left:var(--handle); height:40%; top:30%; bottom:auto;
+  pointer-events:auto; cursor:pointer;
 }
+[data-face=inside] #record > .grip, .turning #record > .grip { pointer-events:none }
 #record .record-shade {
   background:linear-gradient(90deg,#000c,#0008 76%,transparent 91%);
   opacity:0; will-change:opacity;
@@ -423,60 +425,9 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #songs g.queued path:first-child { opacity:0 }
 #songs g.queued path:nth-child(2) { fill:#ffcd79 }
 #songs .song-hit[aria-pressed=true]::before { display:none }
-#record > .grip {
-  display:grid; place-items:center; cursor:pointer;
-  height:40%; top:30%; bottom:auto;
-}
-.cue-disc {
-  display:grid; place-items:center; border:1px solid #f8d28b9c;
-  border-radius:50%; width:clamp(21px,.079em,35px); aspect-ratio:1;
-  box-shadow:inset 0 0 3px #17171095,0 .5px 2px #0a0c0b99;
-  background:#13180e6b; color:#fde2a7; transition:opacity .15s; pointer-events:none;
-}
-.cue-disc svg { width:74%; height:74%; fill:currentColor }
-.running .cue-disc path { display:none }
-.running .cue-disc::before {
-  content:""; grid-area:1/1; width:31%; height:41%;
-  background:linear-gradient(to right,currentColor 35%,transparent 35% 65%,currentColor 65%);
-}
-.running .cue-disc svg { display:none }
-[data-face=inside] #record > .grip, .turning #record > .grip { opacity:0; pointer-events:none }
-#record.verso .cue-disc { scale:-1 1 }
-.vertical #record.verso .cue-disc { scale:1 -1 }
 @media (prefers-reduced-motion:reduce) {
-  #latch .brass, #songs .song-hit::after, .cue-disc { transition:none }
+  #latch .brass, #songs .song-hit::after { transition:none }
 }
-
-/* The WeChat Android view uses only the visible sides of this pressing. */
-.wx-android #desk { perspective:none }
-.wx-android #album, .wx-android .leaf, .wx-android #pool, .wx-android #seam,
-.wx-android #record, .wx-android #record .record-shade {
-  transform-style:flat; will-change:auto;
-}
-.wx-android .paper { backface-visibility:visible; -webkit-backface-visibility:visible }
-.wx-android #album .outside { transform:none }
-.wx-android body::after, .wx-android .paper::before,
-.wx-android #slip::before, .wx-android #record .label::after { mix-blend-mode:normal }
-.wx-android #album .paper::before { opacity:.048 }
-.wx-android #album #back::before { opacity:.048 }
-.wx-android #front .imprint { filter:none }
-.wx-android #edges, .wx-android #seam > *, .wx-android #seam::before,
-.wx-android .shade, .wx-android .paper { display:none }
-.wx-android #seam { background:linear-gradient(90deg,#0b251b,#244234 22%,#05180f 52%,#19372a 89%,#081c13) }
-.wx-android [data-face=front] #front, .wx-android [data-face=back] #back,
-.wx-android [data-face=inside] .paper.inside { display:block; pointer-events:auto }
-.wx-android #left, .wx-android #back { z-index:1 }
-.wx-android #desk:not([data-face=inside]) #record .label { animation:none }
-.wx-android #latch input {
-  z-index:2; top:50%; left:50%; height:44px; margin:0; padding:0; border:0;
-  transform:translate(-50%,-50%) rotate(90deg); transform-origin:center;
-  appearance:none; -webkit-appearance:none; touch-action:none; cursor:ns-resize;
-  pointer-events:auto; opacity:0;
-}
-.wx-android #latch input::-webkit-slider-thumb {
-  appearance:none; -webkit-appearance:none; width:48px; height:44px;
-}
-.wx-android #latch:focus-within .brass { box-shadow:0 1px 2px #31200a60,inset 0 0 0 1px #ffe8ac }
 </style>
 </head>
 <body>
@@ -517,7 +468,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
             <img class="signature" draggable="false" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NjAgMTQ1IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ImFpY2h0cmwgYm95Ij4KICA8dGl0bGU+YWljaHRybCBib3k8L3RpdGxlPgogIDwhLS0gRHJhd24gYXQgbGV0dGVyaW5nIHNpemUuIFRoZSBwZW4gYXhpcyBzdGF5cyBmaXhlZCB0aHJvdWdoIGJvdGggd29yZHMuIC0tPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI3IDQpIHNrZXdYKC0xNCkiIGZpbGw9IiNmZmNjNzgiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICA8cGF0aCBkPSJNNDIgNTFDNDAgMzUgMyA0MSAyIDc1QzEgOTggMjQgMTAwIDM4IDc4QzM3IDk4IDUzIDEwMSA3MCA3M0w2NyA3MEM1NSA4NiA0OSA5MCA1MCA3Nkw1MyA0NVE0NiA0MSA0MiA1MVpNMzkgNThDMzcgNzEgMjcgODYgMTkgODZDMTAgODYgMTggNDkgMzMgNDlRNDAgNDkgMzkgNThaIi8+CiAgICA8cGF0aCBkPSJNNjcgNDZRNzMgNDMgODAgNDVDNzggNjMgNzIgODYgODAgODVDODUgODQgOTEgNzcgOTYgNjhMOTkgNzFDOTAgOTAgODAgOTYgNzAgOTJDNTkgODggNjQgNjQgNjcgNDZaIi8+CiAgICA8cGF0aCBkPSJNNzUgMTdDNzYgMjQgNzggMjggODYgMzBDNzggMzIgNzUgMzQgNzMgNDJDNzIgMzQgNzAgMzIgNjMgMzBDNzEgMjggNzMgMjYgNzUgMTdaIi8+CiAgICA8cGF0aCBkPSJNMTIzIDY0QzEyOCA0NyAxMTcgNDIgMTA4IDYxQzEwMiA3NSAxMDQgODYgMTE2IDg2QzEyNyA4NiAxMzkgNzYgMTQ4IDYzTDE1MSA2NkMxNDAgODYgMTI0IDk1IDEwOSA5NEM5NCA5MyA4NyA4MiA5MiA2NkM5NiA1MiAxMTAgNDIgMTIzIDQzQzEzNSA0NCAxMzkgNTQgMTMzIDYyUTEyOSA2NyAxMjMgNjRaIi8+CiAgICA8cGF0aCBkPSJNMTQ0IDkxQzE0NCA2OSAxNDEgMzYgMTQ5IDE2QzE1NSAtMSAxNzMgLTQgMTc1IDExQzE3OCAyNyAxNjQgNDYgMTU2IDU0TDE1NiA2OUMxNjUgNDggMTc3IDQwIDE4NiA0NEMxOTggNDkgMTgzIDg4IDE5MyA4NUMxOTggODQgMjA1IDc2IDIxMCA2N0wyMTMgNzBDMjA0IDkwIDE5MSA5OSAxODEgOTJDMTcwIDg1IDE4NCA1NCAxNzcgNTRDMTcyIDU0IDE1OSA3NyAxNTUgOTJRMTQ2IDk1IDE0NCA5MVpNMTU2IDQ2QzE2NiAzMiAxNzQgNiAxNjggNkMxNjIgNiAxNTcgMjYgMTU2IDQ2WiIvPgogICAgPHBhdGggZD0iTTIxMSAyMUMyMTUgMTggMjIxIDE3IDIyNSAxOUwyMjIgMzlRMjMwIDM4IDI0MCAzOUwyMzkgNDNMMjIxIDQ2QzIxNyA2NyAyMTYgODcgMjI1IDg1QzIzMiA4NCAyNDIgNjggMjUwIDUxTDI1NSA1NEMyNDcgNzYgMjM1IDkzIDIxOSA5NEMyMDAgOTUgMjAzIDY5IDIwOCA0NkwxOTYgNDdMMTk3IDQxTDIwOSA0MFoiLz4KICAgIDxwYXRoIGQ9Ik0yNDkgNTRDMjQyIDUxIDI0NSA0MCAyNTIgMzhDMjU4IDM3IDI2MCA0MCAyNTggNDdDMjY0IDQ4IDI2OSA0NiAyNzQgNDRRMjc5IDQ2IDI3OCA1MkMyNjYgNzQgMjY4IDg4IDI3NiA4NFEyODMgODAgMjkwIDY2TDI5NCA2OUMyODYgODggMjczIDk4IDI2MyA5MkMyNTIgODUgMjU5IDY0IDI2NiA1M1EyNTYgNTYgMjQ5IDU0WiIvPgogICAgPHBhdGggZD0iTTMwMSA2M0MzMDAgODAgMzA0IDg4IDMxNCA4NUMzMjEgODMgMzI4IDc1IDMzNCA2OEwzMzcgNzFDMzI3IDg4IDMxNSA5NSAzMDIgOTRDMjg3IDkzIDI4NCA3NyAyODcgNTBDMjkwIDE4IDMwMSAtMiAzMTQgMEMzMzIgMiAzMjUgMzYgMzAxIDYzWk0zMDEgNTZDMzE2IDM1IDMyNCA0IDMxNiA1QzMxMCA2IDMwMyAyOSAzMDEgNTZaIi8+CiAgICA8cGF0aCBkPSJNMzU1IDg5QzM1MCA2NiAzNTQgMzAgMzY0IDEyQzM3MyAtNCAzOTEgLTMgMzkwIDEzQzM4OSAzMCAzNzIgNDkgMzY2IDU1TDM2NiA2OEMzNzMgNTAgMzg0IDQxIDM5NSA0M0M0MDggNDUgNDExIDU5IDQwNCA3NVE0MTEgNzUgNDIwIDYzTDQyMyA2NkM0MTggNzQgNDExIDgwIDQwMiA4MVEzODYgMTAxIDM2NiA5MFEzNjEgOTYgMzU1IDg5Wk0zNjYgNDdDMzc2IDMzIDM4OSA2IDM4MiA1QzM3NSA1IDM2OCAzMCAzNjYgNDdaTTM2NyA4M0MzODEgMTAzIDQwMyA1MiAzODkgNTFDMzgyIDQ5IDM3MiA2NSAzNjcgODNaIi8+CiAgICA8cGF0aCBkPSJNNDU1IDQ2QzQzOCAzNSA0MTMgNTAgNDEzIDczQzQxMyA5OSA0NDUgMTAxIDQ1OCA3NlE0NjcgNzggNDc3IDY2TDQ3NSA2M1E0NjYgNzEgNDYxIDcxQzQ2NiA2MSA0NjQgNTAgNDU1IDQ2Wk00NDggNTRDNDQ0IDU3IDQ0NCA2OCA0NTIgNzNDNDQ3IDkxIDQyNiA5NyA0MjcgNzdDNDI4IDU5IDQzOSA0NiA0NTAgNDlaTTQ1MyA2OEM0NDcgNjAgNDU0IDU0IDQ1NSA2MFoiLz4KICAgIDxwYXRoIGQ9Ik00NzkgNDZDNDgzIDQ0IDQ4OCA0NCA0OTIgNDZDNDg4IDY1IDQ4MyA4NiA0OTEgODRDNDk3IDgzIDUwOSA2MyA1MTEgNDdDNTE2IDQ0IDUyMSA0NCA1MjUgNDZMNTE4IDk0UTUyNiA4OCA1MzggNzhMNTQxIDgxUTUyOSA5NSA1MTYgMTAxQzUwOCAxMzkgNDc2IDE0NyA0NjcgMTMwQzQ1NyAxMTAgNDgzIDEwMSA1MDMgOThMNTA3IDc1QzQ5OSA4NyA0OTQgOTUgNDgzIDkzQzQ2OCA5MiA0NzQgNjIgNDc5IDQ2Wk01MDEgMTA0QzQ4MSAxMDkgNDY2IDExOSA0NzMgMTI4QzQ3OSAxMzcgNDk0IDEzMSA1MDEgMTA0WiIvPgogICAgPHBhdGggZD0iTTE1IDEyNUMxNDEgMTEwIDMyMCA5NSA0NTIgMTA2QzQ2MyAxMDcgNDYyIDExMCA0NTIgMTEwQzMxNyAxMDQgMTU1IDExOSA0NCAxMzVDMjQgMTM3IDExIDEzNCAxNSAxMjVaIi8+CiAgPC9nPgo8L3N2Zz4K">
           </span>
           <span class="hole"></span>
-          <span class="grip" aria-hidden="true"><span class="cue-disc"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg></span></span>
+          <span class="grip" aria-hidden="true"></span>
         </button>
       </div>
       <div id="seam" aria-hidden="true">
@@ -740,7 +691,6 @@ const player = (() => {
     playButton.querySelector('path').setAttribute('d',running ? 'M6 5h3v14H6ZM15 5h3v14h-3Z' : 'M7 4v16l13-8Z');
     playButton.title = running ? '暂停' : failure ? '重新播放' : '播放';
     const desk = $('#desk');
-    desk.classList.toggle('running',running);
     if (desk.dataset.face !== 'inside') $('#record').setAttribute('aria-label',playButton.title+'唱片');
     playButton.setAttribute('aria-label',playButton.title);
     playButton.setAttribute('aria-busy',String(running && (buffering || song.readyState < 3)));
@@ -1055,25 +1005,6 @@ const player = (() => {
   const front = el('front'), back = el('back'), songs = el('songs'), liner = el('liner');
   const latch = el('latch'), thumb = latch.querySelector('.brass'), rail = latch.querySelector('.slot');
   const media = matchMedia('(prefers-reduced-motion: reduce)');
-  // On Android WeChat keep the rail separate from the painted album. No
-  // pointer capture, animated 3D stack or per-frame hinge updates in this path.
-  const ua = navigator.userAgent || '';
-  const flat = /MicroMessenger|WeChat/i.test(ua) && /Android|HarmonyOS|OpenHarmony/i.test(ua);
-  let slider, scrubbing = false;
-  if (flat) {
-    document.documentElement.classList.add('wx-android');
-    slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = 0;
-    slider.max = 200;
-    slider.value = 0;
-    for (const key of ['role','aria-valuemin','aria-valuemax','aria-valuenow','tabindex']) latch.removeAttribute(key);
-    for (const key of ['aria-label','aria-orientation','aria-valuetext','aria-controls']) {
-      slider.setAttribute(key,latch.getAttribute(key));
-      latch.removeAttribute(key);
-    }
-    latch.append(slider);
-  }
   const svgTag = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
   function print(parent, paths, box = '0 0 1200 1200') {
     const svg = svgTag('svg');
@@ -1217,12 +1148,12 @@ const player = (() => {
   const limit = value => Math.max(-1, Math.min(1, value));
   const nearest = value => Math.abs(value) < .5 ? 0 : Math.sign(value);
   function positionThumb(fold) {
-    thumb.style.transform = 'translateY('+px(reach*fold)+')';
+    thumb.style.transform = 'translate3d(0,'+px(reach*fold)+',0)';
     const stop = nearest(fold);
     if (marked === stop) return;
     marked = stop;
-    if (!flat) latch.setAttribute('aria-valuenow', String(stop+2));
-    (slider || latch).setAttribute('aria-valuetext', ['封面','内页','封底'][stop+1]);
+    latch.setAttribute('aria-valuenow', String(stop+2));
+    latch.setAttribute('aria-valuetext', ['封面','内页','封底'][stop+1]);
   }
   // The page already includes both photographs. Upgrade only the visible one
   // after decode, never clear the print while a detail request is in flight.
@@ -1246,7 +1177,6 @@ const player = (() => {
     const slot = rail.getBoundingClientRect();
     railCenter = slot.top + slot.height/2;
     reach = (slot.height - thumb.offsetHeight)/2;
-    if (flat) slider.style.width=px(latch.getBoundingClientRect().height);
     // Reserve finger room beside both the jacket and the exposed vinyl.
     const railLane = desk.getBoundingClientRect().right-latch.getBoundingClientRect().left;
     inset = Math.max(0,railLane+5-viewport*.038)/2;
@@ -1279,29 +1209,8 @@ const player = (() => {
     css('--depth',px(depth));
     css('--slip-width',px(slipW));
     css('--slip-height',px(slipH));
-    if (!flat) desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
+    desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
     draw();
-  }
-
-  // Lay the visible artwork directly on the table. Reuse the same printed
-  // faces, hit regions, player and record, and keep the record on the right.
-  function drawFlat(fold,listen,width,scale,cx,cy,tilt) {
-    const closed=!!fold;
-    const position='translate('+px(cx)+','+px(cy)+') rotate('+tilt+'deg)';
-    album.style.transform=position+' scale('+scale+')';
-    const span=closed ? 1 : 2+depth/size;
-    pool.style.transform=position+' scale('+(scale*(tall?1:span))+','+(scale*(tall?span:1))+')';
-    const axis=tall ? 'translateY(' : 'translateX(';
-    const gap=closed ? 0 : (size+depth)/2;
-    left.style.transform=axis+px(-gap)+')';
-    right.style.transform=axis+px(gap)+')';
-    seam.hidden=closed;
-    seam.style.transform=tall ? 'rotate(90deg)' : 'none';
-    record.style.transform='translateX('+px(closed ? size*peek : 0)+')';
-    recordShade.style.opacity=closed ? '.55' : '0';
-    const anchor=closed ? width*.522+slipGap : width*(tall ? 1+depth/(2*size) : .5)-2;
-    slip.style.visibility=listen ? 'visible' : 'hidden';
-    slip.style.transform='translate('+px(-inset)+','+px(cy+anchor)+')';
   }
 
   function draw() {
@@ -1317,7 +1226,7 @@ const player = (() => {
     const scale = width / size;
     const tilt = (-4.3+2.25*listen)*side*tucked;
     const offset = (peek - .042)*.45*tucked*(vertical ? tucked : 1);
-    let cx = -(flat || vertical ? 1 : side)*width*offset;
+    let cx = -(vertical ? 1 : side)*width*offset;
     let cy = -width*.009 - listen*(slipH*.49+tucked*slipGap*.5);
     if (atRest && !shut) {
       const x0 = (viewportWidth - (tall ? width : 2*width+scale*depth)) / 2;
@@ -1326,7 +1235,6 @@ const player = (() => {
       cy = Math.round(y0+cy) - y0;
     }
     cx -= inset;
-    if (flat) return drawFlat(fold,listen,width,scale,cx,cy,tilt);
     const poseAt = 'translate3d('+px(cx)+','+px(cy)+',0) rotateZ('+tilt+'deg)';
     const rotate = degrees => vertical ? 'rotateX('+(-degrees)+'deg)' : 'rotateY('+degrees+'deg)';
     album.style.transform = poseAt+' scale3d('+scale+','+scale+','+scale+')';
@@ -1388,14 +1296,13 @@ const player = (() => {
     setInactive(liner,face!==0);
     setInactive(slip,!listening);
     desk.dataset.face = ['front','inside','back'][face+1];
-    if (flat && !scrubbing) slider.value=(face+1)*100;
     record.setAttribute('aria-label',face ? (player.running ? '暂停唱片' : '播放唱片') : listening ? '收起播放控制' : '打开唱片播放器');
     desk.classList.remove('turning');
     record.setAttribute('aria-expanded', String(playingView));
     record.setAttribute('aria-controls','slip');
     if (focus) {
       if (document.activeElement?.closest('[inert]') || document.activeElement === document.body)
-        (slider || latch).focus({preventScroll:true});
+        latch.focus({preventScroll:true});
     }
   }
   function animate(duration, sample, done) {
@@ -1437,7 +1344,7 @@ const player = (() => {
       busy = false;
       options.finished?.();
     };
-    if (flat || (!distance && pose.listen === +listen)) return finish();
+    if (!distance && pose.listen === +listen) return finish();
     const duration = options.snap ? 100+220*distance : distance ? 215+305*distance : 270;
     tween({fold:next,listen:+listen},duration,options.snap ? out : distance ? glide : smooth,finish);
   }
@@ -1466,7 +1373,7 @@ const player = (() => {
       status.setAttribute('role','status');
       desk.append(status);
       requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
-      if (flat || media.matches || !rows[bonusIndex].row.animate) return;
+      if (media.matches || !rows[bonusIndex].row.animate) return;
       const timing = {duration:465,easing:'cubic-bezier(.22,.74,.32,1)'};
       rows.slice(0,bonusIndex).forEach(({row},i)=>{
         const from = 444+i*150, to = 421+i*123;
@@ -1525,31 +1432,6 @@ const player = (() => {
   // Only the rail moves the jacket. Dragging a thumb keeps the finger's
   // offset from its centre, including when catching an unfinished animation.
   const foldAt = (y,offset=0) => limit((y-railCenter-offset)/reach);
-  if (flat) {
-    // Native input owns this one gesture. At most two face swaps for a
-    // full pass. A small dead band avoids toggling on a boundary.
-    slider.addEventListener('input',()=>{
-      if (!scrubbing) {
-        disarm();
-        scrubbing=true;
-      }
-      const value=Number(slider.value)/100-1;
-      const next=nearest(value);
-      if (next!==face && Math.abs(value-face)>.54) settle(next,listening);
-      positionThumb(value);
-    });
-    function park() {
-      if (!scrubbing) return;
-      scrubbing=false;
-      const next=nearest(Number(slider.value)/100-1);
-      if (face!==next) settle(next,listening);
-      slider.value=(next+1)*100;
-      positionThumb(next);
-      if (next===1) detail(backPhoto);
-    }
-    for (const type of ['change','touchend','touchcancel','pointercancel','blur']) slider.addEventListener(type,park);
-    document.addEventListener('visibilitychange',park);
-  }
   function navigate(next, keyboard = false) {
     if (gesture || next === destination) return;
     interrupt();
@@ -1585,7 +1467,6 @@ const player = (() => {
   },{passive:false});
 
   desk.addEventListener('pointerdown',event=>{
-    if (flat && event.target.closest('#latch')) return;
     if (!event.isPrimary || event.button!==0 || gesture) return;
     suppressClick = false;
     const target = event.target;

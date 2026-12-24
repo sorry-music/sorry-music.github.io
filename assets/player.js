@@ -114,7 +114,6 @@ const player = (() => {
     playButton.querySelector('path').setAttribute('d',running ? 'M6 5h3v14H6ZM15 5h3v14h-3Z' : 'M7 4v16l13-8Z');
     playButton.title = running ? '暂停' : failure ? '重新播放' : '播放';
     const desk = $('#desk');
-    desk.classList.toggle('running',running);
     if (desk.dataset.face !== 'inside') $('#record').setAttribute('aria-label',playButton.title+'唱片');
     playButton.setAttribute('aria-label',playButton.title);
     playButton.setAttribute('aria-busy',String(running && (buffering || song.readyState < 3)));
