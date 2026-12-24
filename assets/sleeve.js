@@ -145,6 +145,7 @@
   const css = (name, value) => desk.style.setProperty(name, value);
   let tall, closed, opened, withSlip, size, depth, peek, slipH;
   let viewportWidth, viewportHeight, inset, closedWithSlip, slipGap;
+  let bonusNote;
   // fold -1 = front, 0 = open, 1 = back. Both cover panels hinge on the long edges of the spine.
   const spineRatio = .022;
   const pose = {fold:-1, listen:0};
@@ -216,6 +217,7 @@
     css('--slip-height',px(slipH));
     desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
     draw();
+    placeNote();
   }
 
   function draw() {
@@ -337,6 +339,7 @@
   }
   function show(next, listen = listening, options = {}) {
     if (busy) return;
+    if (next!==face || listen!==listening) bonusNote?.classList.add('leaving');
     busy = true;
     destination = next;
     listening = listen;
@@ -347,6 +350,7 @@
     const finish = () => {
       settle(next,listen,options.keyboard);
       busy = false;
+      showNote();
       revealSong();
     };
     if (!distance && pose.listen === +listen) return finish();
@@ -363,6 +367,44 @@
     songs.querySelector('g[data-track="'+i+'"]').classList.remove('queued');
     cued = null;
   }
+  // Use the space above the jacket, or the lower grooves on tight screens.
+  function placeNote() {
+    if (!bonusNote) return;
+    const area=desk.getBoundingClientRect();
+    const paper=(face<0 ? front : face>0 ? back : songs).getBoundingClientRect();
+    const gap=paper.top-area.top, h=bonusNote.offsetHeight;
+    let x=area.width/2-inset, y;
+    if (gap>=h+14) {
+      y=gap-h/2-Math.min(22,(gap-h)/2);
+    } else if (!face) {
+      const vinyl=liner.getBoundingClientRect();
+      x=vinyl.left-area.left+vinyl.width/2;
+      y=vinyl.top-area.top+vinyl.height*.76;
+    } else {
+      y=gap+paper.height/2;
+    }
+    bonusNote.style.left=px(x);
+    bonusNote.style.top=px(y);
+  }
+  let pendingNote = false;
+  function showNote() {
+    if (!pendingNote || busy || gesture?.onRail || document.hidden) return;
+    pendingNote=false;
+    const note=document.createElement('p');
+    note.className='bonus-note';
+    note.setAttribute('aria-hidden','true');
+    note.textContent='对了，还有一首。';
+    desk.append(note);
+    bonusNote=note;
+    placeNote();
+    setTimeout(()=>note.classList.add('leaving'),3500);
+    setTimeout(()=>{ note.remove(); bonusNote=null },3850);
+    const status = document.createElement('span');
+    status.className='sr';
+    status.setAttribute('role','status');
+    desk.append(status);
+    requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
+  }
   // Wait for the listener to open the sleeve. Never move the slider or hide
   // playback controls just because the track list grew.
   let pendingReveal = false;
@@ -371,11 +413,6 @@
     pendingReveal = false;
     const entry = rows[bonusIndex].row;
     entry.style.removeProperty('opacity');
-    const status = document.createElement('span');
-    status.className='sr';
-    status.setAttribute('role','status');
-    desk.append(status);
-    requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
     if (media.matches || !entry.animate) return;
     if (reflow) {
       const timing = {duration:465,easing:'cubic-bezier(.22,.74,.32,1)'};
@@ -391,12 +428,16 @@
   document.addEventListener('editionchange',event=>{
     disarm();
     setEdition();
-    pendingReveal = event.detail.first && player.hasBonus;
+    pendingNote = pendingReveal = event.detail.first && player.hasBonus;
     if (!pendingReveal) return;
+    showNote();
     rows[bonusIndex].row.style.opacity='0';
     revealSong(true);
   });
-  document.addEventListener('visibilitychange',()=>revealSong());
+  document.addEventListener('visibilitychange',()=>{
+    showNote();
+    revealSong();
+  });
 
   function trackPress(button,keyboard) {
     const i = +button.dataset.track;
@@ -496,6 +537,7 @@
       g.moving = suppressClick = true;
       disarm();
       if (!g.onRail) return;
+      bonusNote?.classList.add('leaving');
       desk.classList.add('dragging','turning');
     }
     if (!g.onRail) return;

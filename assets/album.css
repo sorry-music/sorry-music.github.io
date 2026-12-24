@@ -349,6 +349,27 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
   position:absolute; bottom:5%; left:50%; transform:translateX(-50%); padding:10px 16px;
   margin:0; background:var(--ink); color:var(--paper); font:14px/1.4 sans-serif; white-space:nowrap;
 }
+.bonus-note {
+  position:absolute; z-index:5; pointer-events:none; margin:0;
+  transform:translate(-50%,-50%); white-space:nowrap;
+  display:flex; align-items:center; gap:.62em; padding:.64em 1em .64em 1.15em;
+  font:clamp(16px,2vmin,18px)/1.4 "Songti SC","Noto Serif CJK SC",SimSun,serif;
+  letter-spacing:.06em; color:var(--paper); background:var(--ink);
+  outline:1px solid #e5bc796b; outline-offset:-3px;
+  box-shadow:0 1px 2px #34221066,0 4px 11px #3524143b;
+  animation:note-in .26s ease-out;
+}
+.bonus-note::before {
+  content:""; width:.8em; height:.8em; background:#f8c578;
+  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%);
+}
+.bonus-note::after {
+  content:""; position:absolute; inset:0; background:var(--grain); opacity:.065;
+}
+.bonus-note.leaving { opacity:0; transition:opacity .32s ease }
+@keyframes note-in {
+  from { opacity:0; transform:translate(-50%,calc(-50% + 5px)) }
+}
 @media (hover:hover) {
   .song-hit:hover::before { transform:translateY(-50%) }
   #slip button:not(:disabled):hover { background:#ac3d2914 }
