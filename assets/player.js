@@ -3,21 +3,68 @@
 const tracks = ['Last Christmas', 'Jingle Bells', 'All I Want for Christmas Is You', 'We Wish You a Merry Christmas']
   .map((title, i) => ({title, id:'0' + (i+1)}));
 
+const bonusIndex = tracks.length;
+tracks.push({id:'05', title:'圣诞结'});
+
 const player = (() => {
   const $ = selector => document.querySelector(selector);
   const song = $('#song'), slip = $('#slip'), seek = $('.progress input');
   const playButton = $('[data-do="play"]'), refresh = $('.refresh');
   const elapsed = $('.elapsed'), duration = $('.duration'), message = $('.message');
-  const bonus = {id:'05', title:'圣诞结', revealAt:4};
+  const editionKey = 'sorry-music.a-star-is-bored.2026.bonus';
+  let earned = false;
+  try { earned = localStorage.getItem(editionKey)==='05' } catch { /* Private WebViews may deny storage. */ }
   const embedded = window.localPressing;
-  const loopback = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  const delivery = albumDelivery(song);
   const valid = seconds => Number.isFinite(seconds) && seconds > 0;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
-  let index = -1, available = [], expected = 0, revealed = false;
-  let revision = 0, activeRequest, objectURL, stream, wantsPlay = false, loading = false;
-  let lastRelease, checking = false, timer, failure = false;
-  const current = () => index === tracks.length ? bonus : tracks[index];
-  const between = () => current() === bonus && !revealed;
+  let index = -1, available = [], expected = 0;
+  let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
+  let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
+  let heard=[], resumeAt=0, firstPlay=0, lastStall=-Infinity;
+  let recoveryTimer=0, buffering=false;
+  function cancelRecovery() {
+    clearTimeout(recoveryTimer);
+    buffering=false;
+  }
+  function resumeWhenReady(ms) {
+    const token=revision;
+    clearTimeout(recoveryTimer);
+    recoveryTimer=setTimeout(()=>{
+      if (wantsPlay && token===revision && buffering) play();
+    },ms);
+  }
+  function warmNext() {
+    if (song.paused || !wantsPlay || song.seeking || !valid(song.duration)) return;
+    const spans=song.buffered;
+    if (!spans.length || spans.start(0)>.1 || spans.length!==1 || spans.end(0)<song.duration-.12) return;
+    if (performance.now()-loadTime<18000) loadedQuickly=true;
+    if (!loadedQuickly || song.duration-song.currentTime>24) return;
+    const pos=available.indexOf(index);
+    if (pos>=0 && pos+1<available.length) delivery.prepare(tracks[available[pos+1]]);
+  }
+  const current = () => tracks[index];
+  const hasBonus = () => available.includes(bonusIndex);
+
+  // An unlock belongs to this album and browser, independent of a Pages rebuild.
+  // Only the completed unlock is stored. A partial listen leaves no history.
+  function refreshList(first = false) {
+    const before = hasBonus();
+    available = tracks.flatMap((track,i) => track.src && (i!==bonusIndex || earned) ? [i] : []);
+    if (before!==hasBonus()) document.dispatchEvent(new CustomEvent('editionchange',{detail:{first}}));
+  }
+  function unlock() {
+    earned = true;
+    expected = 0;
+    try { localStorage.setItem(editionKey,'05') } catch { /* The track stays available in this tab. */ }
+    pause();
+    refreshList(true);
+  }
+  window.addEventListener('storage',event=>{
+    if (event.key!==editionKey || event.newValue!=='05' || earned) return;
+    earned = true;
+    refreshList();
+  });
 
   function printWave(levels) {
     const path = $('#wave');
@@ -37,8 +84,7 @@ const player = (() => {
     path.setAttribute('d',d);
   }
   function render() {
-    // Until the lead-in ends, leave the preceding record and title on display.
-    const shown = between() ? tracks[3] : current();
+    const shown = current();
     const title = shown?.title || 'A Star Is Bored';
     const ready = !!shown?.src;
     $('.currentSong').textContent = title;
@@ -50,7 +96,7 @@ const player = (() => {
     for (const hit of document.querySelectorAll('.song-hit')) {
       const on = tracks[+hit.dataset.track] === shown;
       hit.setAttribute('aria-current',String(on));
-      hit.parentNode.querySelector('g[data-track="'+hit.dataset.track+'"]').classList.toggle('selected',on);
+      document.querySelectorAll('g[data-track="'+hit.dataset.track+'"]').forEach(row=>row.classList.toggle('selected',on));
     }
     if (ready) printWave(shown.levels);
     if (ready && navigator.mediaSession && window.MediaMetadata) {
@@ -67,20 +113,18 @@ const player = (() => {
     const running = wantsPlay || (!song.paused && !song.ended && !song.error);
     playButton.querySelector('path').setAttribute('d',running ? 'M6 5h3v14H6ZM15 5h3v14h-3Z' : 'M7 4v16l13-8Z');
     playButton.title = running ? '暂停' : failure ? '重新播放' : '播放';
+    const desk = $('#desk');
+    desk.classList.toggle('running',running);
+    if (desk.dataset.face !== 'inside') $('#record').setAttribute('aria-label',playButton.title+'唱片');
     playButton.setAttribute('aria-label',playButton.title);
-    playButton.setAttribute('aria-busy',String(running && (loading || song.readyState < 3)));
+    playButton.setAttribute('aria-busy',String(running && (buffering || song.readyState < 3)));
     if (navigator.mediaSession) navigator.mediaSession.playbackState = running ? 'playing' : 'paused';
   }
   function progress() {
     if (!current()?.src) return;
-    if (between() && song.currentTime >= bonus.revealAt) {
-      revealed = true;
-      render();
-    }
-    if (between()) { seek.disabled = true; return }
     const total = valid(song.duration) ? song.duration : current().duration;
-    const now = song.ended && valid(total) ? total : song.currentTime || 0;
-    seek.disabled = loading || failure || !valid(song.duration);
+    const now = song.ended && valid(total) ? total : song.currentTime || resumeAt || 0;
+    seek.disabled = failure || !valid(song.duration);
     seek.max = valid(total) ? total : 1;
     seek.value = now;
     $('#heard rect').setAttribute('width',valid(total) ? String(480*now/total) : '0');
@@ -94,6 +138,7 @@ const player = (() => {
     $('#notice').hidden = true;
   }
   function report(blocked) {
+    cancelRecovery();
     clearNotice();
     wantsPlay = false;
     failure = !blocked;
@@ -106,88 +151,94 @@ const player = (() => {
     timer = setTimeout(clearNotice,3800);
   }
   function pause() {
+    cancelRecovery();
+    clearTimeout(stallTimer);
     wantsPlay = false;
     song.pause();
     document.body.classList.remove('playing');
     updateButtons();
   }
   async function play() {
+    cancelRecovery();
     if (!current()?.src) {
       if (available.length) select(available[0],true);
       return;
     }
     if (failure || song.error) return select(index,true);
-    if (song.ended) return select(index === tracks.length ? available[0] : index,true);
+    if (song.ended) return select(index,true);
     clearNotice();
     wantsPlay = true;
     updateButtons();
-    if (loading) return;
+    song.preload = 'auto';
     const started = revision;
     try { await song.play() }
     catch (error) {
-      if (started===revision && wantsPlay) report(error.name==='NotAllowedError');
+      if (started!==revision || !wantsPlay || error.name==='AbortError') return;
+      if (error.name==='NotAllowedError') report(true);
+      else if (!song.error) recover();
     }
   }
   function toggle() {
     if (wantsPlay || !song.paused) pause();
     else play();
   }
-  async function select(i, start = false, automatic = false) {
-    if (!automatic) expected = 0;
-    const request = ++revision;
-    activeRequest?.abort();
-    stream?.stop();
-    stream = null;
-    pause();
-    song.removeAttribute('src');
-    song.load();
-    if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = null }
-    index = i;
-    revealed = failure = false;
-    clearNotice();
-    const track = current();
-    loading = !!track?.src;
-    wantsPlay = loading && start;
-    if (!between()) render();
-    else updateButtons();
+  function loadURL(src, at=0, allowPreroll=false) {
+    cancelRecovery();
+    revision++;
+    clearTimeout(stallTimer);
+    loadTime=performance.now();
+    loadedQuickly=false;
+    firstPlay=0;
+    lastStall=-Infinity;
+    resumeAt=at;
+    buffering=allowPreroll && wantsPlay;
+    song.preload=wantsPlay ? 'auto' : 'metadata';
+    song.src=src;
+    if (at>0) song.currentTime=at;
     progress();
-    if (!loading) return;
-    try {
-      let src = track.src;
-      // The preview's basic HTTP server ignores Range. A local Blob permits
-      // seeking in both directions while retaining only the selected MP3.
-      if (loopback) {
-        const controller = activeRequest = new AbortController();
-        const timeout = setTimeout(()=>controller.abort(),15000);
-        try {
-          const response = await fetch(src,{signal:controller.signal});
-          if (!response.ok) throw Error('Missing audio');
-          const data = await response.blob();
-          if (revision !== request) return;
-          src = objectURL = URL.createObjectURL(data);
-        } finally { clearTimeout(timeout) }
-      } else if (location.protocol === 'https:' || location.protocol === 'http:') {
-        try {
-          stream = openMp3Stream(song,track,!start,()=>{
-            if (request !== revision) return;
-            stream = null;
-            revision++;
-            const at = song.currentTime;
-            song.src = track.src;
-            if (at > 0) song.currentTime = at;
-            if (wantsPlay) play();
-          });
-          if (stream) src = stream.url;
-        } catch { stream = null }
-      }
-      loading = false;
-      song.src = src;
-      if (wantsPlay) play();
-    } catch {
-      if (revision !== request) return;
-      loading = false;
-      report(false);
+    updateButtons();
+    // On a measured slow connection, let the smaller file read past the
+    // resume point before unpausing. WebViews may ignore preload entirely.
+    if (buffering) resumeWhenReady(7200);
+    else if (wantsPlay) play();
+  }
+  function keepPlayed() {
+    const spans=song.played;
+    for (let i=0;i<spans.length;i++) heard.push([spans.start(i),spans.end(i)]);
+  }
+  // Keep the playhead and already heard intervals if the connection
+  // deteriorates. Switching copies must neither award nor lose the bonus.
+  function recover() {
+    clearTimeout(stallTimer);
+    if (sourceIndex+1>=urls.length) { report(false); return }
+    keepPlayed();
+    const at=song.currentTime || resumeAt;
+    const src=urls[++sourceIndex];
+    if (src===current()?.web?.[80]) delivery.reduce();
+    loadURL(delivery.take(src),at,at>0 && firstPlay-loadTime>3600);
+  }
+  function select(i, start=false, automatic=false) {
+    if (i===bonusIndex && !hasBonus()) return;
+    if (!automatic) expected=0;
+    document.dispatchEvent(new Event('trackchange'));
+    if (!automatic) pause();
+    clearNotice();
+    index=i;
+    urls=delivery.sources(current());
+    sourceIndex=0;
+    heard=[];
+    resumeAt=0;
+    seekTime=-Infinity;
+    failure=false;
+    wantsPlay=start && !!urls.length;
+    render();
+    if (!urls.length) {
+      delivery.cancel();
+      song.removeAttribute('src');
+      song.load();
+      return;
     }
+    loadURL(delivery.take(urls[0]));
   }
   function skip(delta) {
     const n = available.length;
@@ -206,25 +257,29 @@ const player = (() => {
   // Pauses and replays preserve what has been heard. Gaps and manual skips do not.
   function heardWholeTrack() {
     let through = 0;
-    const heard = song.played;
-    for (let i=0; i<heard.length; i++) {
-      if (heard.start(i)>through+.1) return false;
-      through = Math.max(through,heard.end(i));
+    keepPlayed();
+    for (const [start,end] of heard.sort((a,b)=>a[0]-b[0])) {
+      if (start>through+.1) return false;
+      through=Math.max(through,end);
     }
     return valid(song.duration) && through>=song.duration-.1;
   }
   song.onended = () => {
     if (!song.ended) return;
-    pause();
     progress();
     const pos = available.indexOf(index);
-    if (pos<0) return;
-    expected = pos===expected && heardWholeTrack() ? expected+1 : 0;
-    if (expected===available.length && bonus.src) {
-      expected = 0;
-      select(tracks.length,true,true);
-    } else if (pos<available.length-1) select(available[pos+1],true,true);
-    else expected = 0;
+    if (pos<0) { pause(); return }
+    if (!earned) {
+      expected = index===expected && heardWholeTrack() ? expected+1 : 0;
+      // Do not fetch or start 05 as a side effect of earning it. On future
+      // listens it is a regular title in the queue, including next/previous.
+      if (expected===bonusIndex && tracks[bonusIndex].src) {
+        unlock();
+        return;
+      }
+    }
+    if (pos<available.length-1) select(available[pos+1],true,true);
+    else { expected = 0; pause() }
   };
   function catalog(data) {
     if (!Array.isArray(data?.files) || !/^\d+$/.test(data.release)) throw Error('Invalid catalog');
@@ -235,7 +290,7 @@ const player = (() => {
     // to the recording by filename, then check its decoded duration below.
     const audio = embedded?.audio;
     const previous = current()?.src?.split('?')[0];
-    for (const track of [...tracks,bonus]) {
+    for (const track of tracks) {
       const file = data.files.filter(f=>typeof f==='string' && f.startsWith(track.id) &&
         /^0[1-5](?:[ ._、–—-][^/\\]*)?\.(mp3|m4a)$/i.test(f)).sort((a,b)=>a.length-b.length)[0];
       const suffix = location.protocol==='file:' ? '' : '?v='+data.release;
@@ -243,12 +298,11 @@ const player = (() => {
       track.duration = audio?.[file]?.duration;
       track.levels = audio?.[file]?.levels;
       track.artist = audio?.[file]?.artist;
-      track.seek = audio?.[file]?.seek;
+      track.web = audio?.[file]?.web;
     }
-    if (!tracks[0].src || !tracks[3].src) bonus.src = '';
-    available = tracks.flatMap((track,i)=>track.src ? [i] : []);
+    refreshList();
     if (index>=0) {
-      if (current().src.split('?')[0] !== previous) select(index);
+      if (current().src.split('?')[0] !== previous) select(available.includes(index) ? index : (available[0] ?? 0));
     } else if (!slip.inert && available.length) select(available[0]);
   }
   async function check() {
@@ -273,34 +327,54 @@ const player = (() => {
     }
   }
   song.addEventListener('loadedmetadata',()=>{
+    if (buffering) resumeWhenReady(1100);
     const track = current();
     if (track?.levels && valid(song.duration) && Math.abs(track.duration-song.duration)>.3) {
       track.duration = song.duration;
       track.levels = track.artist = null;
-      if (!between()) render();
+      render();
     }
   });
   for (const event of ['loadedmetadata','timeupdate','seeked','durationchange']) song.addEventListener(event,progress);
+  song.addEventListener('timeupdate',warmNext);
   song.onplaying = () => {
+    clearTimeout(stallTimer);
     if (song.paused) return;
+    if (!firstPlay) firstPlay=performance.now();
+    resumeAt=0;
     wantsPlay = true;
     document.body.classList.add('playing');
     updateButtons();
   };
   song.onpause = () => {
-    if (!song.paused || loading || song.ended) return;
+    if (!song.paused || song.error || song.ended) return;
+    clearTimeout(stallTimer);
     wantsPlay = false;
     document.body.classList.remove('playing');
     updateButtons();
   };
+  song.onseeking = () => {
+    clearTimeout(stallTimer);
+    seekTime=performance.now();
+  };
   song.onwaiting = () => {
     document.body.classList.remove('playing');
     updateButtons();
+    clearTimeout(stallTimer);
+    if (!wantsPlay || song.seeking || song.currentTime<.25 || performance.now()-seekTime<1500 ||
+        urls[sourceIndex]!==current()?.web?.[128] || urls[sourceIndex+1]!==current()?.web?.[80]) return;
+    const token=revision, now=performance.now();
+    // An isolated underrun may recover immediately. Short but recurring
+    // starvation, or a very slow first read, calls for the smaller copy.
+    const stressed=now-lastStall<12000 || firstPlay-loadTime>3600;
+    lastStall=now;
+    stallTimer=setTimeout(()=>{
+      if (token===revision && wantsPlay && !song.paused && !song.seeking && song.readyState<3 && navigator.onLine!==false)
+        recover();
+    },stressed ? 180 : 1400);
   };
   song.onerror = () => {
-    if (!song.error || !song.hasAttribute('src')) return;
-    if (stream) stream.fail();
-    else report(false);
+    if (song.error && song.hasAttribute('src')) recover();
   };
   seek.oninput = () => jump(Number(seek.value));
   seek.onkeydown = e => {
@@ -329,11 +403,16 @@ const player = (() => {
   check();
   return {
     choose(i) {
-      if (i!=null && i===index && current()?.src) toggle();
+      if (i!=null && i===index && current()?.src) {
+        if (!wantsPlay && (song.paused || song.ended)) play();
+      }
       else if (i!=null) select(i,true);
       else if (index<0 && available.length) select(available[0]);
-      else if (!between()) render();
+      else render();
     },
-    pause, toggle
+    get running() { return wantsPlay || (!song.paused && !song.ended && !song.error) },
+    get shownIndex() { return index },
+    get hasBonus() { return hasBonus() },
+    toggle
   };
 })();

@@ -8,6 +8,7 @@
   record.append(recordShade);
   const slip = el('slip'), seam = el('seam'), edges = el('edges');
   const front = el('front'), back = el('back'), songs = el('songs'), liner = el('liner');
+  const latch = el('latch'), thumb = latch.querySelector('.brass'), rail = latch.querySelector('.slot');
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   const svgTag = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
   function print(parent, paths, box = '0 0 1200 1200') {
@@ -76,32 +77,55 @@
   art.credits.forEach((line,i) => setLine(outside, line, 850, 694+i*59, cream));
   setLine(outside, art.thanks, 387, 1099, brass, 1.04);
 
-  function songButton(paper, row, i, top, height) {
+  function songButton(paper, row, i) {
     const hit = document.createElement('button');
     hit.dataset.do = 'track';
     hit.dataset.track = i;
     hit.className = 'song-hit';
     hit.setAttribute('aria-label', '选择 ' + tracks[i].id + ' ' + tracks[i].title);
-    hit.style.top = top / 12 + '%';
-    hit.style.height = height / 12 + '%';
+    hit.setAttribute('aria-pressed','false');
     hit.onpointerenter = e => { if (e.pointerType === 'mouse') row.classList.add('hot') };
     hit.onpointerleave = () => row.classList.remove('hot');
     paper.append(hit);
+    return hit;
   }
-  tracks.forEach((_,i) => {
+  const rows = [];
+  const backText = document.createElement('p');
+  backText.className = 'sr';
+  back.append(backText);
+  function addSong(i) {
     const row = svgTag('g'), listing = svgTag('g');
     row.dataset.track = listing.dataset.track = i;
-    const pitch = 150, center = 444+i*pitch;
-    setLine(row, art.numbers[i], 92, center+32, brass);
-    setLine(row, art.songs[i], 194, center+21, cream, 1.02);
+    const extra = i === bonusIndex;
+    setLine(row, art.numbers[i], 92, 32, brass);
+    setLine(row, art.songs[i], extra ? 191 : 194, extra ? 24 : 21, cream, extra ? 1 : 1.02);
+    setLine(listing, art.backNumbers[i], 71, 0, brass, 1.14);
+    setLine(listing, art.backTitles[i], extra ? 142 : 144, extra ? -3 : 0, cream, extra ? 1 : 1.04);
+    if (extra) {
+      const star = '<path fill="#f8c578" d="M0 -19 5.6 -6 19 -5 9 4 12 18 0 11 -12 18 -9 4 -19 -5 -5.6 -6Z"';
+      row.insertAdjacentHTML('beforeend',star+' transform="translate(468 -3)"/>');
+      listing.insertAdjacentHTML('beforeend',star+' transform="translate(326 -16) scale(.67)"/>');
+    }
     inside.append(row);
-    songButton(songs,row,i,center-pitch/2,pitch);
-    const backY = 695+i*86;
-    setLine(listing, art.backNumbers[i], 71, backY, brass, 1.14);
-    setLine(listing, art.backTitles[i], 144, backY, cream, 1.04);
     outside.append(listing);
-    songButton(back,listing,i,backY-58,86);
-  });
+    rows.push({row,listing,hit:songButton(songs,row,i)});
+  }
+  function setEdition() {
+    const expanded = player.hasBonus;
+    const count = bonusIndex + Number(expanded);
+    while (rows.length < count) addSong(rows.length);
+    while (rows.length > count) Object.values(rows.pop()).forEach(el=>el.remove());
+    const pitch = expanded ? 123 : 150;
+    rows.forEach(({row,listing,hit},i)=>{
+      const center = (expanded ? 421 : 444) + i*pitch;
+      row.setAttribute('transform','translate(0 '+center+')');
+      listing.setAttribute('transform','translate(0 '+(expanded ? 675+i*70 : 695+i*86)+')');
+      hit.style.top = (center - pitch/2)/12+'%';
+      hit.style.height = pitch/12+'%';
+    });
+    backText.textContent = tracks.slice(0,count).map(t=>t.title).join(' · ');
+  }
+  setEdition();
   for (const paper of [front, back, songs, liner]) {
     paper.insertAdjacentHTML('beforeend','<span class="shade"></span>');
   }
@@ -109,7 +133,6 @@
   const clamp = n => Math.max(0, Math.min(1,n));
   const mix = (a,b,t) => a+(b-a)*t;
   const smooth = t => t*t*(3-2*t);
-  const ease = t => t < .5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
   const out = t => 1 - Math.pow(1-t,3);
   // Ease in and settle at the ends. Keep a steady speed through the edge-on view.
   function glide(t) {
@@ -120,13 +143,23 @@
   }
   const px = n => n.toFixed(3) + 'px';
   const css = (name, value) => desk.style.setProperty(name, value);
-  let tall, closed, opened, withSlip, size, depth, peek, slipH, pulled, travel;
-  let viewportWidth, viewportHeight;
+  let tall, closed, opened, withSlip, size, depth, peek, slipH;
+  let viewportWidth, viewportHeight, inset, closedWithSlip, slipGap;
   // fold -1 = front, 0 = open, 1 = back. Both cover panels hinge on the long edges of the spine.
   const spineRatio = .022;
-  const pose = {fold:-1, turn:0, pull:0, listen:0, lift:0};
-  let face = -1, listening = false, busy = false, gesture, frame, intro;
-  let suppressClick = false, dragFrame = 0;
+  const pose = {fold:-1, listen:0};
+  let face = -1, destination = -1, listening = false, busy = false, gesture, frame;
+  let dragFrame = 0, suppressClick = false, railCenter, reach, marked;
+  const limit = value => Math.max(-1, Math.min(1, value));
+  const nearest = value => Math.abs(value) < .5 ? 0 : Math.sign(value);
+  function positionThumb(fold) {
+    thumb.style.transform = 'translate3d(0,'+px(reach*fold)+',0)';
+    const stop = nearest(fold);
+    if (marked === stop) return;
+    marked = stop;
+    latch.setAttribute('aria-valuenow', String(stop+2));
+    latch.setAttribute('aria-valuetext', ['封面','内页','封底'][stop+1]);
+  }
   // The page already includes both photographs. Upgrade only the visible one
   // after decode, never clear the print while a detail request is in flight.
   const frontPhoto = front.querySelector('.cover'), backPhoto = back.querySelector('.plate img');
@@ -143,18 +176,22 @@
     }).catch(() => { delete img.dataset.upgrading });
   }
   function measure() {
-    const w = desk.clientWidth, h = desk.clientHeight;
-    if (w === viewportWidth && h === viewportHeight) return;
-    viewportWidth = w;
+    const viewport = desk.clientWidth, h = desk.clientHeight;
+    if (viewport === viewportWidth && h === viewportHeight) return;
+    viewportWidth = viewport;
+    const slot = rail.getBoundingClientRect();
+    railCenter = slot.top + slot.height/2;
+    reach = (slot.height - thumb.offsetHeight)/2;
+    // Reserve finger room beside both the jacket and the exposed vinyl.
+    const railLane = desk.getBoundingClientRect().right-latch.getBoundingClientRect().left;
+    inset = Math.max(0,railLane+5-viewport*.038)/2;
+    const w = viewport-2*inset;
     viewportHeight = h;
-    tall = h > w;
+    tall = h > viewport;
     album.classList.toggle('vertical',tall);
     peek = mix(.18, .33, clamp((w / h - .5) / .9));
     closed = Math.min(w * .884 / (.975+peek), h * .765, 690);
     opened = tall ? Math.min(.889*w,.902*h/(2+spineRatio),552) : Math.min(.906*w/(2+spineRatio),.844*h,630);
-    // Leave clearance for the LP without zooming the entire jacket far away on phones.
-    travel = Math.min(1.005, Math.max(.42, .97*w/closed - .85));
-    pulled = Math.min(closed, .87*w/(.96+travel));
     css('--handle', ((.957-peek)/.914*100)+'%');
     const wide = !tall && w >= 600;
     slip.classList.toggle('wide',wide);
@@ -162,11 +199,13 @@
     slipH = wide ? Math.min(114,Math.max(80,h*.146)) :
       Math.min(144,Math.max(111,h*.161));
     withSlip = Math.min(opened, (h*.944 - slipH) / (tall ? 2+spineRatio : 1));
-    const slipW = wide ? Math.min(850,w*.9,Math.max(524,withSlip*1.85)) :
-      Math.min(512,w*.92,Math.max(Math.min(316,w*.88),withSlip*(tall ? .97 : 1.89)));
     closed = Math.round(closed);
     opened = Math.round(opened);
     withSlip = Math.round(withSlip);
+    slipGap = Math.max(10, Math.min(19,h*.022));
+    closedWithSlip = Math.round(Math.min(closed,(h*.93-slipH-slipGap)/1.065));
+    const slipW = wide ? Math.min(850,w*.9,Math.max(524,Math.min(withSlip*1.85,closedWithSlip*(1+peek)))) :
+      Math.min(512,w*.92,Math.max(Math.min(316,w*.88),withSlip*(tall ? .97 : 1.89),tall ? Math.min(closedWithSlip*.92,withSlip*1.22) : 0));
     // Set the texture size once per viewport. Folding and opening the controls
     // now change transforms only, including on the last frame of a turn.
     size = Math.max(closed,opened);
@@ -180,33 +219,30 @@
   }
 
   function draw() {
-    const {fold, turn, pull, lift, listen} = pose;
+    const {fold, listen} = pose;
+    positionThumb(fold);
     const shut = Math.abs(fold), open = 1-shut;
     const side = fold > 0 ? -1 : 1;
     const vertical = tall;
-    const angle = turn - lift*6;
-    const cosine = Math.cos(angle * Math.PI/180);
-    const rise = Math.abs(Math.sin(angle * Math.PI/180));
     const tucked = smooth(shut);
     const foldHeight = Math.sin(Math.PI*shut);
-    const width = mix(mix(closed, mix(opened,withSlip,listen), 1-tucked),pulled,pull) * (1-.065*foldHeight*foldHeight);
-    const atRest = (shut === 1 || !shut) && !turn && !lift && !pull && (listen === 1 || !listen);
+    const width = mix(mix(closed,closedWithSlip,listen),mix(opened,withSlip,listen),1-tucked) * (1-.065*foldHeight*foldHeight);
+    const atRest = (shut === 1 || !shut) && (listen === 1 || !listen);
     const scale = width / size;
-    const tilt = mix(-4.3*side*cosine*tucked, -1.7*side, pull);
-    // The pocket opens on the right. Turning about X keeps it on that side.
-    const offset = mix((peek - .042)*.45*tucked*(vertical ? tucked : cosine), (travel-.043)*.5, pull);
+    const tilt = (-4.3+2.25*listen)*side*tucked;
+    const offset = (peek - .042)*.45*tucked*(vertical ? tucked : 1);
     let cx = -(vertical ? 1 : side)*width*offset;
-    let cy = -width*.009 - listen*slipH*.49;
+    let cy = -width*.009 - listen*(slipH*.49+tucked*slipGap*.5);
     if (atRest && !shut) {
       const x0 = (viewportWidth - (tall ? width : 2*width+scale*depth)) / 2;
       const y0 = (viewportHeight - (tall ? 2*width+scale*depth : width)) / 2;
       cx = Math.round(x0) - x0;
       cy = Math.round(y0+cy) - y0;
     }
-    const z = width*(rise*.06 + lift*.019);
-    const poseAt = 'translate3d('+px(cx)+','+px(cy)+','+px(z)+') rotateZ('+tilt+'deg)';
+    cx -= inset;
+    const poseAt = 'translate3d('+px(cx)+','+px(cy)+',0) rotateZ('+tilt+'deg)';
     const rotate = degrees => vertical ? 'rotateX('+(-degrees)+'deg)' : 'rotateY('+degrees+'deg)';
-    album.style.transform = poseAt+' '+rotate(angle)+' scale3d('+scale+','+scale+','+scale+')';
+    album.style.transform = poseAt+' scale3d('+scale+','+scale+','+scale+')';
 
     // Rotate the spine by half the fold angle. Its two ends are the pivots of
     // the two boards, even in mid-air, so the binding can never drift off a leaf.
@@ -223,47 +259,47 @@
     const shadow = .36*foldHeight;
     shades.forEach((s,i) => {
       const moving = i === (fold < 0 ? 2 : 3);
-      s.style.opacity = i < 2 ? shadow + rise*.12 : shadow * (moving ? .7 : 1);
+      s.style.opacity = shadow * (moving ? .7 : 1);
     });
     // A vertical board casts almost no additional footprint beyond the fixed board.
     const stretch = Math.max(0, Math.cos(shut*Math.PI));
     const center = px(scale*pivot + width*side*(1-stretch)/2);
     const ground = vertical ? ' translateY('+center+')' : ' translateX('+center+')';
-    const shadowSpan = (1+stretch+2*halfSpan/size) * (.06+.94*Math.abs(cosine));
-    pool.style.transform = 'translate('+px(cx+rise*width*.037)+','+px(cy+z*.5)+') rotate('+tilt+'deg)'+ground+' scale('+
+    const shadowSpan = 1+stretch+2*halfSpan/size;
+    pool.style.transform = 'translate('+px(cx)+','+px(cy)+') rotate('+tilt+'deg)'+ground+' scale('+
       scale*(vertical ? 1 : shadowSpan)+','+scale*(vertical ? shadowSpan : 1)+')';
-    pool.style.opacity = 1-rise*.62-lift*.15-foldHeight*.28;
+    pool.style.opacity = 1-foldHeight*.28;
 
     // The LP lives in the right board's local coordinates throughout. The board
     // supplies its pivot, perspective and both axes of rotation. It only slides.
-    const extension = mix(peek*(1+lift*.14)*tucked,travel,pull);
+    const extension = peek*tucked;
     record.style.transform = 'translate3d('+px(size*extension)+',0,'+px(depth/2)+')';
-    recordShade.style.opacity = tucked*(1-pull)*.55;
+    recordShade.style.opacity = tucked*.55;
     record.classList.toggle('verso',fold > .5);
 
     slip.style.visibility = listen > 0 ? 'visible' : 'hidden';
-    const paperOut = listen*smooth(clamp(1-shut*2));
-    slip.style.transform = 'translateY('+px(cy + (tall ? width+scale*halfSpan : width*.5) - (1-paperOut)*slipH - 2)+')';
-    slip.style.opacity = clamp(paperOut*2);
+    const anchor = mix(tall ? withSlip+withSlip*depth/(2*size)-2 : withSlip*.5-2, closedWithSlip*.522+slipGap,tucked);
+    slip.style.transform = 'translate3d('+px(-inset)+','+px(cy + anchor - (1-listen)*slipH)+',0)';
+    slip.style.opacity = clamp(listen*1.5);
   }
 
   function settle(next, playingView, focus = false) {
-    face = next;
+    face = destination = next;
     listening = playingView;
-    Object.assign(pose, {fold:face, turn:0, pull:0, lift:0, listen:+listening});
+    Object.assign(pose, {fold:face, listen:+listening});
     draw();
     front.inert = face !== -1;
     back.inert = face !== 1;
     songs.inert = liner.inert = face !== 0;
     slip.inert = !listening;
     desk.dataset.face = ['front','inside','back'][face+1];
-    record.setAttribute('aria-label', face ? '抽出黑胶唱片' : listening ? '收起播放控制' : '打开唱片播放器');
+    record.setAttribute('aria-label',face ? (player.running ? '暂停唱片' : '播放唱片') : listening ? '收起播放控制' : '打开唱片播放器');
+    desk.classList.remove('turning');
     record.setAttribute('aria-expanded', String(playingView));
     record.setAttribute('aria-controls','slip');
     if (focus) {
-      const target = face ? (face < 0 ? front : back).querySelector('.sheet') :
-        listening ? slip.querySelector('.refresh:not([hidden]),.transport:not([hidden]) [data-do="play"]') : record;
-      target?.focus({preventScroll:true});
+      if (document.activeElement?.closest('[inert]') || document.activeElement === document.body)
+        latch.focus({preventScroll:true});
     }
   }
   function animate(duration, sample, done) {
@@ -287,163 +323,236 @@
       for (const key in target) pose[key] = t === 1 ? target[key] : mix(before[key],target[key],p);
     }, done);
   }
-  function stopIntro() {
-    if (!intro) return;
-    clearTimeout(intro);
+  function interrupt() {
     cancelAnimationFrame(frame);
-    intro = null;
+    busy = false;
   }
-  function show(next, listen = false, options = {}) {
-    stopIntro();
+  function show(next, listen = listening, options = {}) {
     if (busy) return;
     busy = true;
+    destination = next;
+    listening = listen;
     if (next) detail(next > 0 ? backPhoto : frontPhoto);
-    if (next) player.pause();
+    disarm();
+    const distance = Math.abs(pose.fold-next);
+    if (next !== face || distance) desk.classList.add('turning');
     const finish = () => {
       settle(next,listen,options.keyboard);
       busy = false;
+      options.finished?.();
     };
-    if (options.rotate) {
-      const duration = Math.max(185, 730*Math.abs(options.rotate-pose.turn)/180);
-      tween({turn:options.rotate,lift:0},duration,pose.turn ? out : glide,finish);
+    if (!distance && pose.listen === +listen) return finish();
+    const duration = options.snap ? 100+220*distance : distance ? 215+305*distance : 270;
+    tween({fold:next,listen:+listen},duration,options.snap ? out : distance ? glide : smooth,finish);
+  }
+  let cued = null, cueTimeout = 0;
+  function disarm() {
+    clearTimeout(cueTimeout);
+    if (!cued) return;
+    const i = +cued.dataset.track;
+    cued.setAttribute('aria-pressed','false');
+    cued.setAttribute('aria-label','选择 '+tracks[i].id+' '+tracks[i].title);
+    songs.querySelector('g[data-track="'+i+'"]').classList.remove('queued');
+    cued = null;
+  }
+  // Only the listener who just earned the extra pressing sees the reveal.
+  // Returning listeners find five ordinary printed rows without a prompt.
+  function revealSong() {
+    if (document.hidden) {
+      document.addEventListener('visibilitychange',revealSong,{once:true});
       return;
     }
-    if (options.pull) {
-      // Start the hinge while the disc is still travelling, without stopping between stages.
-      const start = {...pose}, remaining = 1-start.pull;
-      const peak = .32*remaining, begin = peak*.42;
-      animate(785+245*remaining, t => {
-        const pullOut = peak ? mix(start.pull,1,smooth(clamp(t/peak))) : 1;
-        const returnAt = start.fold > 0 ? .69 : .93;
-        pose.pull = pullOut * (1-smooth(clamp((t-peak)/(returnAt-peak))));
-        pose.fold = start.fold*(1-glide(clamp((t-begin)/(1-begin))));
-        pose.lift = start.lift*(1-smooth(clamp(t*3)));
-        pose.listen = smooth(clamp((t-.53)/.47));
-      },finish);
-      return;
-    }
-    const distance = Math.abs(pose.fold-next);
-    const duration = Math.max(300, 770*distance);
-    const curve = distance === 1 ? glide : pose.fold !== face || pose.turn || pose.pull ? out : smooth;
-    tween({fold:next,listen:+listen,pull:0,turn:0,lift:0},duration,curve,finish);
+    if (busy || gesture || player.running || !player.hasBonus) return;
+    const appear = ()=>{
+      if (!player.hasBonus) return;
+      const status = document.createElement('span');
+      status.className='sr';
+      status.setAttribute('role','status');
+      desk.append(status);
+      requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
+      if (media.matches || !rows[bonusIndex].row.animate) return;
+      const timing = {duration:465,easing:'cubic-bezier(.22,.74,.32,1)'};
+      rows.slice(0,bonusIndex).forEach(({row},i)=>{
+        const from = 444+i*150, to = 421+i*123;
+        row.animate([{transform:'translateY('+from+'px)'},{transform:'translateY('+to+'px)'}],timing);
+      });
+      const entry=rows[bonusIndex].row;
+      entry.animate([{opacity:0},{opacity:1}],{delay:340,duration:740,easing:'ease-out',fill:'backwards'});
+      const letters=entry.children[1];
+      letters.animate([{fill:brass},{fill:cream}],{delay:540,duration:1300,fill:'backwards'});
+    };
+    if (face || listening) show(0,false,{finished:appear});
+    else appear();
   }
-  function flip(dir, keyboard) {
-    if (face) show(-face,false,{rotate:dir*180,keyboard});
-    else show(-dir,false,{keyboard});
-  }
-  function act(action, target, keyboard) {
-    switch (action) {
-      case 'turn': flip(face < 0 ? 1 : -1,keyboard); break;
-      case 'open': show(0,false,{keyboard}); break;
-      case 'back': show(1,false,{keyboard}); break;
-      case 'front': show(-1,false,{keyboard}); break;
-      case 'track':
-        player.choose(+target.dataset.track);
-        if (!listening) show(0,true,{keyboard});
-        break;
-      case 'record':
-        if (!listening) player.choose();
-        show(0,!listening,{keyboard,pull:face !== 0});
-        break;
-      case 'desk': dismiss(keyboard); break;
-    }
-  }
-  function dismiss(keyboard) {
-    if (listening) show(0,false,{keyboard});
-    else if (!face) show(-1,false,{keyboard});
-    else if (face === 1) flip(-1,keyboard);
-  }
-  slip.querySelector('.collapse').onclick = event => show(0,false,{keyboard:event.detail === 0});
-
-  // Capture only on drag so a short tap is still a native, keyboard-accessible button click.
-  desk.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || event.target.closest('#slip')) return;
-    suppressClick = false;
-    if (busy) return;
-    const pullDir = tall ? 1 : -face;
-    const cover = event.target.closest('.outside');
-    const rect = cover?.getBoundingClientRect();
-    const fromCenter = rect ? (tall ? event.clientY-rect.top-rect.height/2 : event.clientX-rect.left-rect.width/2) : 0;
-    gesture = {id:event.pointerId,x:event.clientX,y:event.clientY,start:event.timeStamp,
-      kind:face === 0 ? 'fold' : event.target.closest('#record') ? 'pull' : 'turn',
-      canLift:cover && !event.target.closest('.binding') && (tall || -face*fromCenter > closed*.2),
-      pullDir,reach:Math.max(24, Math.min(closed*.55, (pullDir > 0 ? desk.clientWidth-event.clientX : event.clientX)*.9)),
-      moving:false,progress:0};
+  document.addEventListener('editionchange',event=>{
+    disarm();
+    setEdition();
+    if (event.detail.first) revealSong();
   });
-  desk.addEventListener('pointermove', event => {
-    if (!gesture || event.pointerId !== gesture.id) return;
-    const g = gesture, dx = event.clientX-g.x, dy = event.clientY-g.y;
+
+  function trackPress(button,keyboard) {
+    const i = +button.dataset.track;
+    if (player.running && player.shownIndex === i) {
+      disarm();
+      if (!listening) show(0,true,{keyboard});
+      return;
+    }
+    if (cued===button) {
+      disarm();
+      player.choose(i);
+      if (!listening) show(0,true,{keyboard});
+      return;
+    }
+    disarm();
+    cued = button;
+    button.setAttribute('aria-pressed','true');
+    button.setAttribute('aria-label','播放 '+tracks[i].title);
+    songs.querySelector('g[data-track="'+i+'"]').classList.add('queued');
+    cueTimeout = setTimeout(disarm,4500);
+  }
+  document.addEventListener('trackchange',disarm);
+  document.addEventListener('visibilitychange',disarm);
+  function playFromCover(keyboard) {
+    disarm();
+    player.toggle();
+    if (!listening) show(face,true,{keyboard});
+  }
+  function pressRecord(keyboard) {
+    if (face) return playFromCover(keyboard);
+    if (!listening) player.choose();
+    show(0,!listening,{keyboard});
+  }
+  slip.querySelector('.collapse').onclick = event => {
+    if (!gesture) show(face,false,{keyboard:event.detail===0});
+  };
+
+  // Only the rail moves the jacket. Dragging a thumb keeps the finger's
+  // offset from its centre, including when catching an unfinished animation.
+  const foldAt = (y,offset=0) => limit((y-railCenter-offset)/reach);
+  function navigate(next, keyboard = false) {
+    if (gesture || next === destination) return;
+    interrupt();
+    show(next, listening, {keyboard});
+  }
+  latch.addEventListener('keydown', event=>{
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const keys = {
+      Home:-1, End:1, ArrowUp:destination-1, ArrowDown:destination+1,
+      PageUp:destination-1, PageDown:destination+1,
+      ArrowLeft:destination-1, ArrowRight:destination+1
+    };
+    if (typeof keys[event.key]!=='number') return;
+    event.preventDefault();
+    navigate(limit(keys[event.key]),true);
+  });
+  // A wheel gesture over the rail advances one stop, ignoring trackpad inertia.
+  let wheelTime = -Infinity, wheelSum = 0, wheelMoved = false;
+  latch.addEventListener('wheel',event=>{
+    if (event.ctrlKey || !event.deltaY || gesture) return;
+    event.preventDefault();
+    const delta = event.deltaY*(event.deltaMode ? 16 : 1);
+    if (event.timeStamp-wheelTime>165 || wheelSum*delta<0) {
+      wheelMoved=false;
+      wheelSum=0;
+    }
+    wheelTime=event.timeStamp;
+    if (wheelMoved) return;
+    wheelSum+=delta;
+    if (Math.abs(wheelSum)<18) return;
+    wheelMoved=true;
+    navigate(limit(destination+Math.sign(wheelSum)));
+  },{passive:false});
+
+  desk.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0 || gesture) return;
+    suppressClick = false;
+    const target = event.target;
+    const button = target.closest('button');
+    if (button?.dataset.do!=='track') disarm();
+    const onRail = !!target.closest('#latch');
+    if (!onRail && (!button || (busy && !slip.contains(button)))) return;
+    gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, onRail, button, moving:false};
+    if (!onRail) return;
+    interrupt();
+    const gap = event.clientY-railCenter-reach*pose.fold;
+    gesture.offset = Math.abs(gap)<=thumb.offsetHeight/2+4 ? gap : 0;
+    latch.classList.add('held');
+    latch.setPointerCapture(event.pointerId);
+  });
+  desk.addEventListener('pointermove', event=>{
+    const g = gesture;
+    if (!g || event.pointerId!==g.id) return;
     if (!g.moving) {
-      if (Math.hypot(dx,dy) < 6) return;
-      g.vertical = tall && Math.abs(dy) > Math.abs(dx);
-      if (g.kind === 'turn' && g.canLift && g.vertical === tall && (tall ? dy : dx)*face > 0) {
-        g.kind = 'open';
-      }
-      if ((!tall || g.kind === 'pull') && Math.abs(dx) < Math.abs(dy)*.65) {
-        gesture = null;
-        suppressClick = true;
-        return;
-      }
+      const dx=event.clientX-g.x, dy=event.clientY-g.y;
+      if (g.onRail ? Math.abs(dy)<3 : Math.hypot(dx,dy)<7) return;
       g.moving = suppressClick = true;
-      stopIntro();
-      g.lift = pose.lift;
-      desk.setPointerCapture(g.id);
-      desk.classList.add('dragging');
-      if (g.kind === 'pull' && dx*g.pullDir < 0) g.kind = 'turn';
+      disarm();
+      if (!g.onRail) return;
+      desk.classList.add('dragging','turning');
     }
-    const d = g.vertical ? dy : dx;
-    if (g.kind === 'turn') {
-      g.progress = Math.sign(d)*clamp(Math.abs(d)/(closed*.78));
-      pose.turn = g.progress*180;
-    } else if (g.kind === 'pull') {
-      g.progress = pose.pull = clamp(dx*g.pullDir/g.reach);
-    } else if (g.kind === 'open') {
-      g.progress = clamp(face*d/(closed*.88));
-      pose.fold = face*(1-g.progress);
-    } else {
-      g.progress = pose.fold = -Math.sign(d)*clamp(Math.abs(d)/(opened*.88));
-      pose.listen = listening ? 1-Math.abs(pose.fold) : 0;
+    if (!g.onRail) return;
+    const value = foldAt(event.clientY,g.offset);
+    if (value>0) detail(backPhoto);
+    if (media.matches) {
+      positionThumb(value);
+      return;
     }
-    pose.lift = g.lift * (1-clamp(Math.abs(g.progress)*3));
-    if (!dragFrame) dragFrame = requestAnimationFrame(() => { dragFrame = 0; draw() });
+    pose.fold = value;
+    if (!dragFrame) dragFrame = requestAnimationFrame(()=>{dragFrame=0; draw()});
   });
   function release(event) {
-    if (!gesture || event.pointerId !== gesture.id) return;
-    const g = gesture;
-    gesture = null;
-    if (!g.moving) return;
-    cancelAnimationFrame(dragFrame);
-    dragFrame = 0;
-    desk.classList.remove('dragging');
-    if (desk.hasPointerCapture(g.id)) desk.releasePointerCapture(g.id);
-    const amount = Math.abs(g.progress);
-    const commit = event.type === 'pointerup' && (amount >= .32 || (amount > .09 && event.timeStamp-g.start < 270));
-    if (!commit) show(face,listening);
-    else if (g.kind === 'turn') flip(Math.sign(g.progress),false);
-    else if (g.kind === 'pull') act('record',record,false);
-    else if (g.kind === 'open') show(0);
-    else show(Math.sign(g.progress));
-  }
-  for (const event of ['pointerup','pointercancel','lostpointercapture']) desk.addEventListener(event, release);
-  desk.addEventListener('click', event => {
-    if (busy || (suppressClick && event.detail) || event.target.closest('#slip,[inert]')) return;
-    const target = event.target.closest('button');
-    if (target) act(target.dataset.do,target,event.detail === 0);
-    else if (!event.target.closest('#album')) dismiss(false);
-  });
-  document.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input')) return;
-    if (!['Escape','ArrowRight','ArrowLeft','Enter',' '].includes(event.key)) return;
-    if (['Enter',' '].includes(event.key) && event.target.matches('button')) return;
-    event.preventDefault();
-    if (busy || gesture || event.repeat) return;
-    if (event.key === 'Escape') dismiss(true);
-    else if (event.key === ' ' && !face) {
-      player.toggle();
-      if (!listening) show(0,true,{keyboard:true});
+    const g=gesture;
+    if (!g || g.id!==event.pointerId) return;
+    if (g.onRail && event.type==='lostpointercapture' && event.target!==latch) return;
+    gesture=null;
+    if (g.onRail) {
+      suppressClick=true;
+      latch.classList.remove('held');
+      if (latch.hasPointerCapture(g.id)) latch.releasePointerCapture(g.id);
+      cancelAnimationFrame(dragFrame);
+      dragFrame=0;
+      desk.classList.remove('dragging');
+      const value = foldAt(event.clientY,g.offset);
+      const cancelled = event.type!=='pointerup';
+      if (g.moving && !cancelled && !media.matches) pose.fold=value;
+      show(cancelled ? face : nearest(value), listening, {snap:g.moving && !cancelled});
+      return;
     }
-    else if (event.key.startsWith('Arrow')) flip(event.key === 'ArrowRight' ? -1 : 1,true);
-    else act(face ? 'open' : 'record',record,true);
+    // A rapid tap after sliding can lose its synthetic click. Handle the
+    // release once for both the player controls and the printed song rows.
+    if (event.pointerType==='mouse') return;
+    suppressClick=true;
+    const button=g.button;
+    if (event.type!=='pointerup' || g.moving || Math.hypot(event.clientX-g.x,event.clientY-g.y)>=7 ||
+        button!==event.target.closest('button') || button.disabled || button.closest('[inert]')) return;
+    if (slip.contains(button)) button.click();
+    else if (!busy && button===record) pressRecord(false);
+    else if (!busy && !face && button.dataset.do==='track') trackPress(button,false);
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) desk.addEventListener(name,release);
+  desk.addEventListener('click',event=>{
+    if (suppressClick && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  },true);
+  desk.addEventListener('click',event=>{
+    if (busy || event.target.closest('#latch,#slip,[inert]')) return;
+    const target=event.target.closest('button'), keyboard=event.detail===0;
+    if (target?.dataset.do==='track') trackPress(target,keyboard);
+    else if (target===record) pressRecord(keyboard);
+    else disarm();
+  });
+  document.addEventListener('keydown',event=>{
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input')) return;
+    if (busy || gesture || event.repeat) return;
+    if (event.key==='Escape') {
+      if (cued) disarm();
+      else if (listening) show(face,false,{keyboard:true});
+    } else if (event.key===' ' && !event.target.matches('button')) {
+      event.preventDefault();
+      playFromCover(true);
+    }
   });
 
   // Place the status slip under the jacket so its upper cut edge stays tucked away.
@@ -455,9 +564,4 @@
     if (face === -1 && !busy) detail(frontPhoto);
   }));
   new ResizeObserver(measure).observe(desk);
-  if (!media.matches) {
-    intro = setTimeout(() => {
-      tween({lift:1},500,smooth,() => tween({lift:0},760,ease,() => { intro = null }));
-    },580);
-  }
 })();

@@ -56,7 +56,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #album, .leaf, #pool, #seam { will-change:transform }
 .leaf { pointer-events:none }
 .paper:not([inert]) { pointer-events:auto }
-.leaf, .paper, #edges, .sheet, .paper::before, .paper::after, .shade, .cover, .print, #record > span {
+.leaf, .paper, #edges, .paper::before, .paper::after, .shade, .cover, .print, #record > span {
   position:absolute; inset:0;
 }
 #left { transform-origin:right center }
@@ -152,13 +152,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 }
 #back .imprint { left:5.45%; bottom:6.05% }
 .shade { background:linear-gradient(var(--from-fold), #100f09df, #251d122b); opacity:0; will-change:opacity }
-.sheet { width:100%; height:100% }
-.binding { position:absolute; inset:0 auto 0 0; width:max(8%,30px); cursor:ew-resize }
-#back .binding { left:auto; right:0 }
-.vertical .binding { inset:0 0 auto; width:100%; height:max(8%,30px); cursor:ns-resize }
-.vertical #back .binding { inset:auto 0 0 }
 .song-hit { position:absolute; left:6.5%; right:6.5%; border-radius:.004em }
-#back .song-hit { left:5.4%; right:32.8% }
 .song-hit:focus-visible { outline:2px dashed var(--gold) }
 .song-hit::before {
   content:""; position:absolute; top:50%; left:-4.4%; width:.024em; height:.024em;
@@ -213,7 +207,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
   position:absolute; inset:4.3%; border-radius:50%; width:91.4%; height:91.4%;
   background:#111312; box-shadow:0 .003em .0008em #090c0b,0 .005em .007em #221b10a6,
     .005em .012em .024em -.004em #34231080, .012em .021em .054em -.02em #33250dc7;
-  cursor:grab; pointer-events:none; overflow:hidden;
+  cursor:pointer; pointer-events:none; overflow:hidden;
   will-change:transform;
 }
 #record::before, #record .record-shade {
@@ -360,4 +354,73 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important }
+}
+
+/* Three inlaid dots share their centres with the thumb's resting positions. */
+#latch {
+  --cap:16px;
+  position:absolute; right:clamp(0px,1.6vw - 8px,17px); top:50%;
+  width:44px; height:clamp(220px,46%,520px); max-height:80%; transform:translateY(-50%); z-index:6;
+  touch-action:none; cursor:pointer; border-radius:20px;
+}
+#latch > *, #latch i { pointer-events:none; position:absolute }
+#latch .slot {
+  width:6px; inset:8px auto 8px 19px; border-radius:7px;
+  background:linear-gradient(90deg,#29281c,#403b2b 38%,#56503b);
+  box-shadow:inset 0 1px 3px #0c0d06aa,0 -1px 1px #856d42aa,0 1px 1px #fffcf0,0 0 0 1px #cdbb99;
+}
+#latch .slot::before, #latch .slot i, #latch .slot::after {
+  content:""; position:absolute; height:4px; width:4px; border-radius:50%; left:1px;
+  background:linear-gradient(#ffe9ac,#cd9849); box-shadow:0 .5px 1px #0d0e03;
+}
+#latch .slot::before { top:calc(var(--cap) - 2px) }
+#latch .slot i { top:calc(50% - 2px) }
+#latch .slot::after { bottom:calc(var(--cap) - 2px) }
+#latch .brass {
+  width:18px; height:32px; top:calc(50% - var(--cap)); left:13px;
+  will-change:transform; pointer-events:auto; cursor:grab;
+  border-radius:5px; border:1px solid #906526;
+  background:linear-gradient(180deg,#ffedba 0,#e3b461 11%,#c8984c 21%,#dfb96b 45%,#fad892 69%,#e0b465 88%,#bd843d);
+  box-shadow:inset 1px 1px 1px #ffefbd, inset -1px -1px 1px #98672b, 0 1px 0 #795021,0 3px 5px #31200a60;
+}
+#latch .brass i {
+  inset:10px 3px; background:repeating-linear-gradient(to bottom,#835727 0 1px,#fff1c5 1px 2px,transparent 2px 4px);
+}
+#latch.held, #latch.held .brass { cursor:grabbing }
+#latch.held .brass { box-shadow:inset 1px 1px 1px #fff2bf,inset -1px -1px 1px #98672b,0 1px 3px #4c310e77 }
+#latch:focus-visible { outline:2px solid var(--gold); outline-offset:-3px }
+/* Only the open track listing accepts a cue. */
+#songs .song-hit { touch-action:manipulation; border-radius:0 }
+#songs .song-hit::after {
+  content:""; position:absolute; left:1%; top:50%; width:.055em; height:.064em;
+  background:linear-gradient(110deg,#ffdf94,#efaf52);
+  clip-path:polygon(5% 3%,97% 50%,5% 97%);
+  transform:translateY(-50%) scale(.1); opacity:0; transition:transform .16s,opacity .16s;
+}
+#songs .song-hit[aria-pressed=true]::after { transform:translateY(-50%); opacity:1 }
+#songs g.queued path:first-child { opacity:0 }
+#songs g.queued path:nth-child(2) { fill:#ffcd79 }
+#songs .song-hit[aria-pressed=true]::before { display:none }
+#record > .grip {
+  display:grid; place-items:center; cursor:pointer;
+  height:40%; top:30%; bottom:auto;
+}
+.cue-disc {
+  display:grid; place-items:center; border:1px solid #f8d28b9c;
+  border-radius:50%; width:clamp(21px,.079em,35px); aspect-ratio:1;
+  box-shadow:inset 0 0 3px #17171095,0 .5px 2px #0a0c0b99;
+  background:#13180e6b; color:#fde2a7; transition:opacity .15s; pointer-events:none;
+}
+.cue-disc svg { width:74%; height:74%; fill:currentColor }
+.running .cue-disc path { display:none }
+.running .cue-disc::before {
+  content:""; grid-area:1/1; width:31%; height:41%;
+  background:linear-gradient(to right,currentColor 35%,transparent 35% 65%,currentColor 65%);
+}
+.running .cue-disc svg { display:none }
+[data-face=inside] #record > .grip, .turning #record > .grip { opacity:0; pointer-events:none }
+#record.verso .cue-disc { scale:-1 1 }
+.vertical #record.verso .cue-disc { scale:1 -1 }
+@media (prefers-reduced-motion:reduce) {
+  #latch .brass, #songs .song-hit::after, .cue-disc { transition:none }
 }
