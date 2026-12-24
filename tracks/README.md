@@ -1,10 +1,14 @@
-# A Star Is Bored
+# A Star Is Bored · aichtrl boy
 
-| File | Title |
+[打开唱片](https://sorry-music.github.io/) · [上传成品](https://github.com/sorry-music/sorry-music.github.io/upload/main/tracks)
+
+| 文件 | 曲目 |
 | --- | --- |
 | `01.mp3` | Last Christmas |
 | `02.mp3` | Jingle Bells |
 | `03.mp3` | All I Want for Christmas Is You |
 | `04.mp3` | We Wish You a Merry Christmas |
 
-Upload finished tracks here and commit to `main`. The player reads the available tracks and durations automatically. Use a single master per number, in MP3 or AAC (.m4a). Keep the same name when replacing a recording. Everything committed here is public.
+把已确认可以公开的成品按曲号命名，保留前面的零。可以先上传一首，也可以一次放齐。点击 **Commit changes**，提交到 `main`。
+
+Pages 完成发布后，重新打开唱片即可。播放器会自动读取时长并按顺序连播。每个曲号保留一个文件，替换时使用原文件名。也支持 AAC 编码的 `.m4a`。此仓库及提交历史公开可见。
