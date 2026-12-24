@@ -1,534 +1,317 @@
-/* Shared plate paths use 1,200 units for each 120 mm side. */
 'use strict';
-const records=['Last Christmas','Jingle Bells','All I Want for Christmas Is You','We Wish You a Merry Christmas']
-  .map((title,i)=>({title,id:'0'+(i+1)}));
-const red='#b32c24', gold='#b47a24', ink='#0a3024', cream='#fff6e5';
-const artist='aichtrl boy';
-const two=n=>String(n).padStart(2,'0');
-function clockText(t){ t=Math.floor(t||0);return Math.floor(t/60)+':'+two(t%60) }
-const logo='<img alt="SORRY MUSIC" class="mark" src="assets/label.svg">';
-const svg=(s,box='0 0 480 480',cls='drawing')=>'<svg xmlns="http://www.w3.org/2000/svg" class="'+cls+'" viewBox="'+box+'" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s+'</svg>';
-const plate=(name,d,box="0 0 1200 1200")=>'<svg class="flatInk" xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'" role="img" aria-label="'+name+'">'+d+'</svg>';
-function songs(){
-  const list=records.map(r=>r.id+" "+r.title).join(", ");
-  return '<section class="face songs">'+plate("The Songs. "+list,SleevePaths.left)+'</section>';
-}
-function credits(){
-  return '<section class="face credits">'+plate("The Cast. Lead vocals, backing vocals, choir and moral support by aichtrl boy. Special thanks to you. SORRY MUSIC. Christmas 2026.",SleevePaths.outside)+'</section>';
-}
-function bauble(digital=false){
-  if(!digital)return plate("A Star Is Bored · aichtrl boy · 黑胶挂球",SleevePaths.right);
-  return '<div class="ornament" aria-hidden="true">'+svg(SleevePaths.scene,"0 0 1200 1200")+
-    '<div class="vinyl">'+svg(SleevePaths.disc,"-370 -370 740 740")+
-    '<div class="discLabel">'+svg(SleevePaths.label,"-186 -186 372 372")+'</div></div></div>';
-}
-function paper(n){
-  if(n===1)return '<section class="face cover"><img src="assets/cover.jpg" alt="A Star Is Bored · aichtrl boy · 灯串中间的星星穿着红衣，双臂展开"></section>';
-  if(n===2)return songs();
-  if(n===3)return '<section class="face listen">'+bauble()+'</section>';
-  return credits();
-}
-function spread(a,b){
- return '<div class="spread">'+paper(a)+paper(b)+'</div>';
-}
-const glyphs={
-  play:'<path d="M7 4L20 12L7 20Z" fill="currentColor" stroke="none"/>',
-  pause:'<path d="M8 5V19M16 5V19" stroke-width="4"/>',
-  next:'<path d="M6 5L17 12L6 19Z" fill="currentColor" stroke="none"/><path d="M18 5V19"/>',
-  prev:'<path d="M18 5L7 12L18 19Z" fill="currentColor" stroke="none"/><path d="M6 5V19"/>',
-  back:'<path d="M15 4L7 12L15 20"/>',
-  open:'<path d="M2 5Q8 3 12 7Q16 3 22 5V20Q17 18 12 21Q7 18 2 20ZM12 7V21"/>',
-  record:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5.8 12Q6 7 11 6"/>'
-};
-function icon(key){return svg('<g stroke="currentColor" stroke-width="1.8">'+glyphs[key]+'</g>','0 0 24 24','icon')}
-function btn(key,aria,content){return '<button type="button" data-action="'+key+'" aria-label="'+aria+'">'+(content||icon(key))+'</button>'}
-function mobile(page=1){
- const bar='<div class="mobileHead">'+btn('back','返回封面')+logo+'<span>2026</span></div>';
- const tabbar='<div class="tabbar">'+[[2,'曲目'],[3,'唱片'],[4,'封底']].map(([n,t])=>'<button type="button" data-action="'+n+'" aria-pressed="'+(page===n)+'">'+t+'</button>').join('')+'</div>';
- const front='<button data-action="3" type="button" class="opening"><span class="banner">CHRISTMAS &nbsp; 2026</span><span class="album">'+paper(1)+'</span><span class="tap">'+icon('open')+'轻触封面打开</span></button>';
- const player='<div class="playerArt">'+bauble(true)+'</div><div class="meta"><h2 class="currentSong" aria-live="polite">A Star Is Bored</h2><div>'+artist+'</div></div>'+
- '<div class="progress"><input aria-label="进度" type="range" min="0" max="1" value="0" step=".1" disabled><div><span class="elapsed">0:00</span><span class="duration">–:––</span></div></div>'+
- '<div class="control">'+btn('prev','上一首')+btn('play','播放')+btn('next','下一首')+'</div>'+
- '<div class="arrival"><p role="status">正在打开唱片…</p>'+btn('refresh','刷新曲目','刷新曲目')+'</div>';
- const list='<div class="screenList"><small>A STAR IS BORED</small><h2 class="script">'+plate("The Songs",SleevePaths.heading,"-3 -4 478 101")+'</h2>'+records.map((r,i)=>'<button type="button" data-action="track'+i+'" disabled><b>'+r.id+'</b><em>'+r.title+'</em><span>待收录</span></button>').join('')+'</div><div class="screenHills">'+svg(SleevePaths.ice,"0 0 1200 1200")+'</div>';
- const last='<div class="screenBack">'+credits()+'</div><div class="dedication"><em>All this to say…</em><strong>圣诞快乐。</strong></div>';
- const content=page===1?front:bar+({2:list,3:player,4:last})[page]+tabbar;
- return '<section class="mobile m'+page+'">'+content+'</section>';
-}
 
-/* Mobile gatefold. The front, the two inside panels and the back share two hinges.
-   The sleeve has a single entrance to the transport: the circle over the record. */
-function createSleeve(screens){
-  const get=s=>screens.querySelector(s);
-  const cover=get('.m1'), opener=get('.opening');
-  const art=opener.querySelector('.cover');
-  opener.querySelector('.album').remove();
-  opener.dataset.action='unfold';
-  opener.setAttribute('aria-label','展开唱片封套');
-  opener.querySelector('.tap').innerHTML=icon('open')+'轻触任意处展开';
-  cover.dataset.fold='front';
-  cover.insertAdjacentHTML('beforeend',
-    '<div class="albumStage">'+
-      '<nav class="sleeveNav" aria-label="翻看封套">'+btn('closeFold','合上封套',icon('back')+'<span>封面</span>')+
-        logo+btn('credits','翻到封底','<span>封底</span>'+icon('back'))+'</nav>'+
-      '<div class="gatefold">'+
-        '<div class="foldPanel trackPanel">'+songs()+'</div>'+
-        '<div class="foldPanel discPanel">'+
-          '<section class="face listen">'+bauble(true)+
-            '<button type="button" class="discTarget" data-action="player" aria-label="打开播放器"></button></section>'+
-          credits()+'</div>'+
-      '</div>'+
-      '<div class="sleeveHint" aria-hidden="true">轻触黑胶打开播放器</div>'+
-    '</div>');
-  get('.trackPanel').append(art);
-  for(const page of screens.querySelectorAll('.mobile:not(.m1)')){
-    const body=document.createElement('div');
-    body.className='mobileBody';
-    body.append(...page.querySelectorAll(':scope > :not(.mobileHead,.tabbar)'));
-    page.querySelector('.tabbar').before(body);
-    page.querySelector('[data-action=back]').setAttribute('aria-label','返回展开的封套');
-  }
+const tracks = ['Last Christmas', 'Jingle Bells', 'All I Want for Christmas Is You', 'We Wish You a Merry Christmas']
+  .map((title, i) => ({title, id:'0' + (i+1)}));
 
-  const panel=get('.gatefold'), disc=get('.discTarget'), back=get('[data-action=closeFold]');
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let busy=false, sceneEffects=[],flight=null;
-  const phone=matchMedia('(max-width:980px), (pointer:coarse) and (max-height:650px)');
-  function layout(){
-    const standalone=!document.querySelector('#physical')||location.hash==='#mobile';
-    document.body.classList.toggle('handset',standalone||phone.matches);
-  }
-  layout();
-  phone.addEventListener('change',layout);
-  window.addEventListener('hashchange',layout);
-  screens.parentElement.addEventListener('click',event=>{
-    if(event.target===screens.parentElement&&cover.classList.contains('show')&&cover.dataset.fold==='front')fold('inside',false);
-  });
+const player = (() => {
+  const $ = selector => document.querySelector(selector);
+  const song = $('#song'), slip = $('#slip'), seek = $('.progress input');
+  const playButton = $('[data-do="play"]'), refresh = $('.refresh');
+  const elapsed = $('.elapsed'), duration = $('.duration'), message = $('.message');
+  const bonus = {id:'05', title:'圣诞结', revealAt:4};
+  const embedded = window.localPressing;
+  const loopback = ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+  const valid = seconds => Number.isFinite(seconds) && seconds > 0;
+  const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
+  let index = -1, available = [], expected = 0, revealed = false;
+  let revision = 0, activeRequest, objectURL, wantsPlay = false, loading = false;
+  let lastRelease, checking = false, timer, failure = false;
+  const current = () => index === tracks.length ? bonus : tracks[index];
+  const between = () => current() === bonus && !revealed;
 
-  function setFold(state,focus=false){
-    const inside=state==='inside',front=state==='front';
-    cover.dataset.fold=state;
-    opener.inert=!front;
-    get('.sleeveNav').inert=front;
-    get('[data-action=credits]').inert=!inside;
-    back.querySelector('span').textContent=inside?'封面':'内页';
-    back.setAttribute('aria-label',inside?'合上封套':'展开内页');
-    for(const face of panel.querySelectorAll('.face')){
-      face.inert=face.matches('.cover')?!front:face.matches('.credits')?state!=='back':!inside;
+  function printWave(levels) {
+    const path = $('#wave');
+    if (!levels?.length) {
+      path.setAttribute('d','M0 50H480');
+      path.setAttribute('stroke-width','7');
+      return;
     }
-    if(focus)(front?opener:inside?disc:back).focus({preventScroll:true});
-  }
-  setFold('front');
-
-  // A fast second tap on the part being uncovered must never enter the player.
-  function fold(state,keyboard){
-    if(busy)return;
-    const before=cover.dataset.fold;
-    if(before===state)return;
-    const stage=panel.parentElement;
-    const animated=!motion.matches&&!!panel.getAnimations&&!!panel.animate;
-    if(animated)stage.classList.add('folding');
-    void panel.offsetWidth;
-    setFold(state,keyboard);
-    if(!animated)return;
-    const half=before==='back'||state==='back'?get('.discPanel'):get('.trackPanel');
-    const turns=half.getAnimations().filter(a=>a.transitionProperty==='transform');
-    if(!turns.length){stage.classList.remove('folding');return}
-    busy=true;
-    const shade=half.querySelector(state==='inside'?'.face:first-child':'.face:nth-child(2)');
-    shade.animate([{filter:'brightness(1)'},{filter:'brightness(.81)',offset:.35},{filter:'brightness(1)'}],
-                  {duration:790,easing:'ease-out'});
-    Promise.allSettled(turns.map(a=>a.finished)).then(()=>{
-      stage.classList.remove('folding');
-      busy=false;
-    });
-  }
-
-  // Match the two paper squares on screen. A single moving copy keeps the disc,
-  // its string and the snow line registered during the move in both directions.
-  function finishScene(){
-    for(const a of sceneEffects)a.cancel();
-    sceneEffects=[];
-    if(flight)flight.remove();
-    flight=null;
-    screens.classList.remove('inFlight');
-  }
-  function animate(el,keys,time,easing='cubic-bezier(.22,.68,.24,1)',delay=0){
-    const a=el.animate(keys,{duration:time,easing,delay,fill:'both'});
-    sceneEffects.push(a);
-    return a;
-  }
-  function zoom(opening){
-    const stage=screens.getBoundingClientRect();
-    const sleeve=get('.discPanel .listen'),player=get('.m3 .playerArt');
-    const a=sleeve.getBoundingClientRect(),b=player.getBoundingClientRect();
-    if(!a.width||!b.width)return;
-    const size=Math.max(a.width,b.width);
-    const pose=rect=>'translate3d('+(rect.left-stage.left)+'px,'+(rect.top-stage.top)+'px,0) scale('+(rect.width/size)+')';
-    const label=get('.m3 .discLabel').getAnimations()[0];
-    flight=document.createElement('div');
-    flight.className='zoomPaper';
-    flight.setAttribute('aria-hidden','true');
-    flight.style.cssText='left:0;top:0;width:'+size+'px';
-    flight.append(player.querySelector('.ornament').cloneNode(true));
-    screens.append(flight);
-    const spinning=flight.querySelector('.discLabel').getAnimations()[0];
-    if(label&&spinning)spinning.currentTime=label.currentTime;
-    screens.classList.add('inFlight');
-    const source=opening?a:b,target=opening?b:a;
-    const duration=opening?605:490;
-    const ease='cubic-bezier(.38,.015,.12,1)';
-    animate(flight,[{transform:pose(source)},{transform:pose(target)}],duration,ease);
-    animate(cover,[{opacity:opening?1:0,visibility:'visible'},{opacity:opening?0:1,visibility:'visible'}],duration*.6,'ease',opening?0:105);
-    for(const el of [get('.sleeveNav'),get('.sleeveHint')]){
-      animate(el,[{opacity:opening?1:0},{opacity:opening?0:1}],140,'ease-out',opening?0:300);
+    // Five adjacent measurements share one printed stroke.
+    let d = '';
+    for (let i = 0; i < levels.length; i += 5) {
+      const amplitude = levels.slice(i,i+5).reduce((a,b)=>a+b,0)/500;
+      const h = Math.max(3,Math.round(47*amplitude**1.65));
+      d += 'M'+(i+2.5)+' '+(50-h)+'v'+(2*h);
     }
-    const leave=stage.width>stage.height?'translateX(-12%)':'translateY(-14%)';
-    animate(get('.trackPanel'),[{transform:opening?'none':leave},{transform:opening?leave:'none'}],duration*.72,ease);
-    const meta=get('.m3 .mobileBody');
-    const parts=[...meta.querySelectorAll('.meta,.progress,.control,.arrival'),get('.m3 .tabbar')];
-    if(opening){
-      parts.forEach((el,i)=>animate(el,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],260,undefined,320+24*i));
-      animate(get('.m3 .mobileHead'),[{opacity:0},{opacity:1}],270,undefined,255);
-    }else{
-      animate(get('.m3'),[{opacity:1,visibility:'visible'},{opacity:0,visibility:'visible'}],235,'ease-out');
+    path.setAttribute('stroke-width','3.1');
+    path.setAttribute('d',d);
+  }
+  function render() {
+    // Until the lead-in ends, leave the preceding record and title on display.
+    const shown = between() ? tracks[3] : current();
+    const title = shown?.title || 'A Star Is Bored';
+    const ready = !!shown?.src;
+    $('.currentSong').textContent = title;
+    $('.currentSong').classList.toggle('long',title.length>20);
+    $('.number').textContent = shown?.id || '✦';
+    $('.progress').hidden = $('.transport').hidden = !ready;
+    message.hidden = refresh.hidden = ready;
+    $('[data-do="prev"]').disabled = $('[data-do="next"]').disabled = available.length < 2;
+    for (const hit of document.querySelectorAll('.song-hit')) {
+      const on = tracks[+hit.dataset.track] === shown;
+      hit.setAttribute('aria-current',String(on));
+      hit.parentNode.querySelector('g[data-track="'+hit.dataset.track+'"]').classList.toggle('selected',on);
+    }
+    if (ready) printWave(shown.levels);
+    if (ready && navigator.mediaSession && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title, artist:shown.artist || 'aichtrl boy', album:'A Star Is Bored',
+        artwork:location.protocol==='file:' ? [] :
+          [{src:new URL('assets/cover.jpg?v=e726bf2c3e99',document.baseURI).href,sizes:'1500x1500',type:'image/jpeg'}]
+      });
+    }
+    if (!ready && !checking) message.textContent = '这首歌暂未收录。';
+    updateButtons();
+  }
+  function updateButtons() {
+    const running = wantsPlay || (!song.paused && !song.ended && !song.error);
+    playButton.querySelector('path').setAttribute('d',running ? 'M6 5h3v14H6ZM15 5h3v14h-3Z' : 'M7 4v16l13-8Z');
+    playButton.title = running ? '暂停' : failure ? '重新播放' : '播放';
+    playButton.setAttribute('aria-label',playButton.title);
+    playButton.setAttribute('aria-busy',String(running && (loading || song.readyState < 3)));
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = running ? 'playing' : 'paused';
+  }
+  function progress() {
+    if (!current()?.src) return;
+    if (between() && song.currentTime >= bonus.revealAt) {
+      revealed = true;
+      render();
+    }
+    if (between()) { seek.disabled = true; return }
+    const total = valid(song.duration) ? song.duration : current().duration;
+    const now = song.ended && valid(total) ? total : song.currentTime || 0;
+    seek.disabled = loading || failure || !valid(song.duration);
+    seek.max = valid(total) ? total : 1;
+    seek.value = now;
+    $('#heard rect').setAttribute('width',valid(total) ? String(480*now/total) : '0');
+    const stamp = clock(now), end = valid(total) ? clock(total) : '–:––';
+    if (elapsed.textContent !== stamp) elapsed.textContent = stamp;
+    if (duration.textContent !== end) duration.textContent = end;
+    seek.setAttribute('aria-valuetext',stamp+' / '+end);
+  }
+  function clearNotice() {
+    clearTimeout(timer);
+    $('#notice').hidden = true;
+  }
+  function report(blocked) {
+    clearNotice();
+    wantsPlay = false;
+    failure = !blocked;
+    document.body.classList.remove('playing');
+    updateButtons();
+    progress();
+    const note = $('#notice');
+    note.textContent = blocked ? '点播放继续。' : '这首歌没能载入，点播放重试。';
+    note.hidden = false;
+    timer = setTimeout(clearNotice,3800);
+  }
+  function pause() {
+    wantsPlay = false;
+    song.pause();
+    document.body.classList.remove('playing');
+    updateButtons();
+  }
+  async function play() {
+    if (!current()?.src) {
+      if (available.length) select(available[0],true);
+      return;
+    }
+    if (failure || song.error) return select(index,true);
+    if (song.ended) return select(index === tracks.length ? available[0] : index,true);
+    clearNotice();
+    wantsPlay = true;
+    updateButtons();
+    if (loading) return;
+    const started = revision;
+    try { await song.play() }
+    catch (error) {
+      if (started===revision && wantsPlay) report(error.name==='NotAllowedError');
     }
   }
-  function slide(from,to){
-    const dir=to>from?1:-1;
-    const prev=get('.m'+from),next=get('.m'+to);
-    animate(prev,[{visibility:'visible',opacity:1},{visibility:'visible',opacity:0}],210,'ease-out');
-    animate(prev.querySelector('.mobileBody'),[{transform:'none'},{transform:'translateX('+(-15*dir)+'%)'}],250);
-    animate(next.querySelector('.mobileBody'),[{transform:'translateX('+(16*dir)+'%)',opacity:0},{transform:'none',opacity:1}],325,undefined,35);
+  function toggle() {
+    if (wantsPlay || !song.paused) pause();
+    else play();
   }
-  function transition(from,to){
-    finishScene();
-    if(!from||from===to||motion.matches||!screens.animate)return;
-    if(from===1||(to===1&&from===3))zoom(from===1);
-    else if(to===1){
-      animate(cover,[{opacity:0,transform:'scale(.95)'},{opacity:1,transform:'none'}],350);
-      animate(get('.m'+from),[{opacity:1,visibility:'visible'},{opacity:0,visibility:'visible'}],220);
-    }
-    else slide(from,to);
-    const current=sceneEffects;
-    Promise.allSettled(current.map(a=>a.finished)).then(()=>{if(current===sceneEffects)finishScene()});
-  }
-  window.addEventListener('resize',finishScene);
-  motion.addEventListener('change',finishScene);
-
-  function act(key,keyboard){
-    if(busy||flight)return;
-    const state=cover.dataset.fold;
-    if(key==='unfold'&&state==='front')fold('inside',keyboard);
-    if(key==='credits'&&state==='inside')fold('back',keyboard);
-    if(key==='closeFold'){
-      if(state==='back')fold('inside',keyboard);
-      else if(state==='inside'){
-        song.pause();
-        fold('front',keyboard);
-      }
-    }
-    if(key==='player'&&state==='inside')showPage(3,keyboard);
-  }
-  return {act,transition,disc};
-}
-
-function showAlbumTrack(title) {
-  if (!navigator.mediaSession || !window.MediaMetadata) return;
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title, artist, album:'A Star Is Bored',
-    artwork:[{src:new URL('assets/cover.jpg',document.baseURI).href,sizes:'1500x1500',type:'image/jpeg'}]
-  });
-}
-
-const find=sel=>document.querySelector(sel);
-const all=sel=>[...document.querySelectorAll(sel)];
-const screens=find('#screens');
-screens.innerHTML=[1,2,3,4].map(mobile).join('');
-const sleeve=createSleeve(screens);
-const song=find('#song'), seek=find('.progress input');
-const playKey=find('[data-action=play]');
-function albumRun(audio, count) {
-  let expected = 0;
-
-  // 检查实际听过的区间。暂停和回听都可以，快进留下的空缺不算。
-  function heardWholeTrack() {
-    const heard = audio.played;
-    let through = 0;
-    for (let i=0; i<heard.length; i++) {
-      if (heard.start(i)>through+0.1) return false;
-      through = heard.end(i);
-    }
-    return through>=audio.duration-0.1;
-  }
-
-  return {
-    reset() { expected = 0; },
-    // position 是可播放正曲中的顺序，从 0 数起。未录的 03 不占位置。
-    finish(position) {
-      expected = position===expected && heardWholeTrack() ? expected+1 : 0;
-      if (expected!==count) return false;
-      expected = 0;
-      return true;
-    }
-  };
-}
-
-const playerView=find('.m3'), rows=all('.screenList button');
-const prevKey=find('[data-action=prev]'), nextKey=find('[data-action=next]');
-const refreshKey=find('[data-action=refresh]'), statusLine=find('.arrival p');
-const finale={id:'05',revealAt:4,title:'圣诞结'};
-const trackAt=i=>i===records.length?finale:records[i];
-let available=[],index=-1,revision=0,noticeTimer,currentPage=0,checking=false;
-let run=null, revealed=false, checkedAt=0, lastTag='', readyForControls=false;
-const metadataProbes=new Map();
-const web=/^https?:$/.test(location.protocol);
-const isValid=t=>Number.isFinite(t)&&t>0;
-function markWaiting(message,loading=false){
-  playerView.classList.add('waiting');
-  statusLine.textContent=message;
-  refreshKey.disabled=loading;
-  refreshKey.textContent=web?(loading?'正在查找…':'刷新曲目'):'选择成品试播';
-  refreshKey.setAttribute('aria-label',refreshKey.textContent);
-  find('.currentSong').textContent='A Star Is Bored';
-  find('.currentSong').className='currentSong';
-  playKey.disabled=nextKey.disabled=prevKey.disabled=seek.disabled=true;
-}
-function showPage(n,keyboard=false){
-  if(currentPage===n)return;
-  const previous=currentPage;
-  currentPage=n;
-  const selected=find('.m'+n);
-  all('.mobile').forEach(page=>{
-    page.inert=page!==selected;
-    page.classList.toggle('show',page===selected);
-  });
-  sleeve.transition(previous,n);
-  if(n===3&&available.length&&index<0)setTrack(available[0],false);
-  if(n===2)probeLengths();
-  if(keyboard){
-    const target=n===1?sleeve.disc:selected.querySelector('.control [data-action=play]:enabled,.arrival button:enabled,.tabbar [aria-pressed=true]');
-    target?.focus({preventScroll:true});
-  }
-}
-function syncTransport(){
-  const on=!song.paused&&!song.ended&&!song.error;
-  screens.classList.toggle('playing',on);
-  all('.trackPanel [data-track]').forEach((row,i)=>row.classList.toggle('audible',on&&i===index));
-  playerView.classList.toggle('playing',on);
-  playKey.innerHTML=icon(on?'pause':'play');
-  playKey.setAttribute('aria-label',on?'暂停':'播放');
-}
-function updateRow(i){
-  const r=records[i];
-  if(!r)return;
-  rows[i].disabled=!r.src;
-  rows[i].querySelector('span').textContent=!r.src?'待收录':isValid(r.length)?clockText(r.length):'播放';
-}
-function probeLengths(){
-  if(navigator.connection?.saveData)return;
-  available.forEach(i=>{
-    const t=records[i];
-    if(index===i||isValid(t.length)||metadataProbes.has(i))return;
-    const a=new Audio(), src=t.src;
-    metadataProbes.set(i,a);
-    a.preload='metadata';
-    a.onloadedmetadata=a.onerror=()=>{
-      if(t.src===src&&isValid(a.duration)){t.length=a.duration;updateRow(i)}
-      a.onloadedmetadata=a.onerror=null;
-      metadataProbes.delete(i);
-    };
-    a.src=src;
-  });
-}
-function syncProgress(){
-  const track=trackAt(index);
-  if(!track)return;
-  const t=song.currentTime||0;
-  if(track===finale&&!revealed){
-    if(t<finale.revealAt)return;
-    revealed=true;
-    showTitle(track);
-  }
-  const length=isValid(song.duration)?song.duration:track.length;
-  if(isValid(length)&&track.length!==length){track.length=length;updateRow(index)}
-  seek.disabled=!isValid(length);
-  seek.max=length||1;
-  seek.value=t;
-  seek.style.setProperty('--p',(length?Math.min(t/length,1):0)*100+'%');
-  const total=length?clockText(length):'–:––';
-  seek.setAttribute('aria-valuetext',clockText(t)+' / '+total);
-  find('.elapsed').textContent=clockText(t);
-  find('.duration').textContent=total;
-}
-function report(message='暂时无法播放，点播放重试。'){
-  const note=find('#notice');
-  note.textContent=message;
-  note.hidden=false;
-  clearTimeout(noticeTimer);
-  noticeTimer=setTimeout(()=>{note.hidden=true},3200);
-  syncTransport();
-}
-async function play(){
-  if(index<0)return;
-  const token=revision;
-  find('#notice').hidden=true;
-  if(song.error){run.reset();song.load()}
-  try{await song.play()}catch(e){
-    if(token===revision&&e.name!=='AbortError')report(e.name==='NotAllowedError'?'轻触播放，接着听。':undefined);
-  }
-}
-function showTitle(track){
-  showAlbumTrack(track.title);
-  const title=find('.currentSong');
-  title.textContent=track.title;
-  title.classList.toggle('long',track.title.length>20);
-  title.classList.toggle('finale',track===finale);
-}
-function setTrack(i,start,auto=false){
-  const track=trackAt(i);
-  if(!track?.src)return;
-  if(!auto)run.reset();
-  ++revision;
-  index=i;
-  find('#notice').hidden=true;
-  revealed=false;
-  seek.disabled=true;
-  if(track!==finale)showTitle(track);
-  song.src=track.src;
-  rows.forEach((b,k)=>{
-    b.classList.toggle('now',k===i);
-    b.setAttribute('aria-current',k===i?'true':'false');
-  });
-  syncProgress();
-  syncTransport();
-  if(start)play();
-}
-function stepBy(delta,auto=false){
-  const pos=available.indexOf(index), n=available.length;
-  if(!n||index<0)return;
-  if(index===records.length){
-    if(!auto)setTrack(available[delta<0?n-1:0],!song.paused);
-    return;
-  }
-  if(auto){
-    if(finale.src&&run.finish(pos)){setTrack(records.length,true,true);return}
-    if(pos===n-1){syncTransport();return}
-  }
-  if(!auto&&n<2)return;
-  setTrack(available[(pos+delta+n)%n],auto||!song.paused,auto);
-}
-
-// The build publishes a small index. No polling for missing media or API key.
-function fileFor(files,id){
-  return files.filter(f=>typeof f==='string'&&f.startsWith(id)&&/^0[1-5](?:[ ._、–—-][^/\\]*)?\.(?:mp3|m4a)$/i.test(f))
-    .sort((a,b)=>a.length-b.length||a.localeCompare(b))[0];
-}
-function applyCatalog(data,localFiles){
-  if(!Array.isArray(data?.files)||!/^\d+$/.test(data.release))throw Error('Invalid release');
-  const tag=JSON.stringify(data);
-  if(tag===lastTag&&available.length)return;
-  if(index>=0&&(!song.paused||song.currentTime>0)&&!song.error)return;
-  lastTag=tag;
-  const srcFor=id=>{
-    const name=fileFor(data.files,id);
-    if(!web&&name&&localFiles)return URL.createObjectURL(localFiles.find(f=>f.name===name));
-    return name?'tracks/'+encodeURIComponent(name)+'?v='+data.release:'';
-  };
-  records.forEach((r,i)=>{
-    const src=srcFor(r.id);
-    if(r.src!==src){r.length=0;r.src=src}
-    updateRow(i);
-  });
-  available=records.map((t,i)=>t.src?i:-1).filter(i=>i>=0);
-  run=albumRun(song,available.length);
-  finale.src=records[0].src&&records[3].src?srcFor(finale.id):'';
-  if(index>=0){
-    index=-1;
-    ++revision;
+  async function select(i, start = false, automatic = false) {
+    if (!automatic) expected = 0;
+    const request = ++revision;
+    activeRequest?.abort();
+    pause();
     song.removeAttribute('src');
     song.load();
-  }
-  if(!available.length){
-    markWaiting(web?'唱片还在录制中，圣诞快乐。':'选取编号音源，仅在本机播放。');
-    return;
-  }
-  const refocus=document.activeElement===refreshKey;
-  playerView.classList.remove('waiting');
-  playKey.disabled=false;
-  nextKey.disabled=prevKey.disabled=available.length<2;
-  setMediaKeys();
-  if(currentPage===3||currentPage===2||currentPage===4)setTrack(available[0],false);
-  if(currentPage===2)probeLengths();
-  if(refocus)playKey.focus({preventScroll:true});
-}
-async function checkRelease(manual=false){
-  if(!web&&manual){
-    const picker=document.createElement('input');
-    picker.type='file';picker.accept='.mp3,.m4a';picker.multiple=true;
-    picker.onchange=()=>{
-      const files=Array.from(picker.files);
-      const names=files.map(f=>f.name);
-      if(!records.some(r=>fileFor(names,r.id))){
-        markWaiting('请用 01.mp3 至 04.mp3 这样的文件名。');return;
+    if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = null }
+    index = i;
+    revealed = failure = false;
+    clearNotice();
+    const track = current();
+    loading = !!track?.src;
+    wantsPlay = loading && start;
+    if (!between()) render();
+    else updateButtons();
+    progress();
+    if (!loading) return;
+    try {
+      let src = track.src;
+      // The preview's basic HTTP server ignores Range. A local Blob permits
+      // seeking in both directions while retaining only the selected MP3.
+      if (loopback) {
+        const controller = activeRequest = new AbortController();
+        const timeout = setTimeout(()=>controller.abort(),15000);
+        try {
+          const response = await fetch(src,{signal:controller.signal});
+          if (!response.ok) throw Error('Missing audio');
+          const data = await response.blob();
+          if (revision !== request) return;
+          src = objectURL = URL.createObjectURL(data);
+        } finally { clearTimeout(timeout) }
       }
-      applyCatalog({release:String(Date.now()),files:names},files);
-    };
-    picker.click();
-    return;
+      loading = false;
+      song.src = src;
+      if (wantsPlay) play();
+    } catch {
+      if (revision !== request) return;
+      loading = false;
+      report(false);
+    }
   }
-  if(checking||(!manual&&Date.now()-checkedAt<60000))return;
-  checking=true;
-  checkedAt=Date.now();
-  if(!available.length)markWaiting('正在打开唱片…',true);
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),12000);
-  try{
-    if(!web){applyCatalog({release:'0',files:[]});return}
-    const stamp=manual?Date.now():Math.floor(Date.now()/60000);
-    const res=await fetch('catalog.json?t='+stamp,{cache:'no-store',signal:controller.signal});
-    if(!res.ok)throw Error('Offline');
-    const data=await res.json();
-    applyCatalog(data);
-    if(manual&&!available.length)statusLine.textContent='唱片还在录制中，过会儿再来听。';
-  }catch{
-    if(!available.length)markWaiting('还没连上唱片，点一下再试。');
-  }finally{
-    checking=false;
-    clearTimeout(timer);
+  function skip(delta) {
+    const n = available.length;
+    if (!n) return;
+    const pos = available.indexOf(index);
+    const next = pos < 0 ? (delta < 0 ? n-1 : 0) : (pos + delta + n) % n;
+    select(available[next],wantsPlay || !song.paused);
   }
-}
-screens.onclick=e=>{
-  const button=e.target.closest('button[data-action]');
-  if(!button||button.disabled||!button.closest('.mobile.show')||button.closest('[inert]'))return;
-  const key=button.dataset.action;
-  if(currentPage===1)return sleeve.act(key,e.detail===0);
-  if(key==='back')showPage(1,e.detail===0);
-  else if(['2','3','4'].includes(key))showPage(+key,e.detail===0);
-  else if(key.startsWith('track')){showPage(3,e.detail===0);setTrack(Number(key.slice(5)),true)}
-  else if(key==='play'){if(song.paused)play();else song.pause()}
-  else if(key==='prev')stepBy(-1);
-  else if(key==='next')stepBy(1);
-  else if(key==='refresh')checkRelease(true);
-};
-seek.oninput=()=>{if(seek.disabled)return;song.currentTime=Number(seek.value);syncProgress()};
-for(const event of ['loadedmetadata','timeupdate','seeked','durationchange'])song.addEventListener(event,syncProgress);
-for(const event of ['play','playing','pause','ended','error'])song.addEventListener(event,syncTransport);
-song.onended=()=>stepBy(1,true);
-song.onerror=()=>{if(index>=0)report()};
-function setMediaKeys(){
-  if(!('mediaSession' in navigator)||readyForControls)return;
-  readyForControls=true;
-  for(const [action,handler] of Object.entries({
-    play:()=>play(),pause:()=>song.pause(),
-    previoustrack:()=>stepBy(-1),nexttrack:()=>stepBy(1),
-    seekto:({seekTime})=>{if(!seek.disabled&&Number.isFinite(seekTime))song.currentTime=seekTime}
-  })){
-    try{navigator.mediaSession.setActionHandler(action,handler)}catch{}
+  function jump(to) {
+    if (!seek.disabled && Number.isFinite(to)) {
+      song.currentTime = Math.max(0, Math.min(song.duration,to));
+      progress();
+    }
   }
-}
-document.addEventListener('visibilitychange',()=>{
-  if(web&&document.visibilityState==='visible'&&song.paused)checkRelease();
-});
-window.addEventListener('online',()=>{if(web&&!available.length)checkRelease(true)});
-showPage(1);
-checkRelease();
+
+  // Pauses and replays preserve what has been heard. Gaps and manual skips do not.
+  function heardWholeTrack() {
+    let through = 0;
+    const heard = song.played;
+    for (let i=0; i<heard.length; i++) {
+      if (heard.start(i)>through+.1) return false;
+      through = Math.max(through,heard.end(i));
+    }
+    return valid(song.duration) && through>=song.duration-.1;
+  }
+  song.onended = () => {
+    if (!song.ended) return;
+    pause();
+    progress();
+    const pos = available.indexOf(index);
+    if (pos<0) return;
+    expected = pos===expected && heardWholeTrack() ? expected+1 : 0;
+    if (expected===available.length && bonus.src) {
+      expected = 0;
+      select(tracks.length,true,true);
+    } else if (pos<available.length-1) select(available[pos+1],true,true);
+    else expected = 0;
+  };
+  function catalog(data) {
+    if (!Array.isArray(data?.files) || !/^\d+$/.test(data.release)) throw Error('Invalid catalog');
+    const release = JSON.stringify([data.release,data.files]);
+    if (lastRelease===release || wantsPlay || song.currentTime>0) return;
+    lastRelease = release;
+    // Pages assigns its own build timestamp. Match the artwork and envelope
+    // to the recording by filename, then check its decoded duration below.
+    const audio = embedded?.audio;
+    for (const track of [...tracks,bonus]) {
+      const file = data.files.filter(f=>typeof f==='string' && f.startsWith(track.id) &&
+        /^0[1-5](?:[ ._、–—-][^/\\]*)?\.(mp3|m4a)$/i.test(f)).sort((a,b)=>a.length-b.length)[0];
+      const suffix = location.protocol==='file:' ? '' : '?v='+data.release;
+      track.src = file ? 'tracks/'+encodeURIComponent(file)+suffix : '';
+      track.duration = audio?.[file]?.duration;
+      track.levels = audio?.[file]?.levels;
+      track.artist = audio?.[file]?.artist;
+    }
+    if (!tracks[0].src || !tracks[3].src) bonus.src = '';
+    available = tracks.flatMap((track,i)=>track.src ? [i] : []);
+    if (index>=0) select(index);
+    else if (!slip.inert && available.length) select(available[0]);
+  }
+  async function check() {
+    if (checking || wantsPlay || song.currentTime>0) return;
+    checking = refresh.disabled = true;
+    message.textContent = '正在读取曲目…';
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),8000);
+    try {
+      if (location.protocol==='file:') catalog(embedded);
+      else {
+        const response = await fetch('catalog.json?v=e726bf2c3e99',{cache:'no-store',signal:controller.signal});
+        if (!response.ok) throw Error('Missing catalog');
+        catalog(await response.json());
+      }
+      message.textContent = available.length ? '这首歌暂未收录。' : '暂未收到音源。';
+    } catch {
+      message.textContent = '未能读取曲目，点刷新重试。';
+    } finally {
+      clearTimeout(timeout);
+      checking = refresh.disabled = false;
+    }
+  }
+  song.addEventListener('loadedmetadata',()=>{
+    const track = current();
+    if (track?.levels && valid(song.duration) && Math.abs(track.duration-song.duration)>.3) {
+      track.duration = song.duration;
+      track.levels = track.artist = null;
+      if (!between()) render();
+    }
+  });
+  for (const event of ['loadedmetadata','timeupdate','seeked','durationchange']) song.addEventListener(event,progress);
+  song.onplaying = () => {
+    if (song.paused) return;
+    wantsPlay = true;
+    document.body.classList.add('playing');
+    updateButtons();
+  };
+  song.onpause = () => {
+    if (!song.paused || loading || song.ended) return;
+    wantsPlay = false;
+    document.body.classList.remove('playing');
+    updateButtons();
+  };
+  song.onwaiting = () => {
+    document.body.classList.remove('playing');
+    updateButtons();
+  };
+  song.onerror = () => { if (song.error && song.hasAttribute('src')) report(false) };
+  seek.oninput = () => jump(Number(seek.value));
+  seek.onkeydown = e => {
+    if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+      e.preventDefault();
+      jump(song.currentTime+(e.key==='ArrowRight' ? 5 : -5));
+    }
+  };
+  playButton.onclick = toggle;
+  $('[data-do="prev"]').onclick = () => skip(-1);
+  $('[data-do="next"]').onclick = () => skip(1);
+  refresh.onclick = check;
+  if (navigator.mediaSession) {
+    for (const [action, handler] of Object.entries({
+      play, pause, previoustrack:()=>skip(-1), nexttrack:()=>skip(1),
+      seekto:({seekTime})=>jump(seekTime),
+      seekbackward:({seekOffset})=>jump(song.currentTime-(seekOffset||10)),
+      seekforward:({seekOffset})=>jump(song.currentTime+(seekOffset||10)),
+    })) {
+      try { navigator.mediaSession.setActionHandler(action,handler) } catch {}
+    }
+  }
+  // Keep first-tap playback synchronous even before the live catalog arrives.
+  if (embedded) catalog(embedded);
+  window.addEventListener('online',check);
+  check();
+  return {
+    choose(i) {
+      if (i!=null && i===index && current()?.src) toggle();
+      else if (i!=null) select(i,true);
+      else if (index<0 && available.length) select(available[0]);
+      else if (!between()) render();
+    },
+    pause, toggle
+  };
+})();

@@ -1,36 +1,120 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#eae9dd">
-<meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
-<meta name="description" content="一张送给你的圣诞唱片。轻触封面，翻开这份礼物。">
-<meta property="og:title" content="A Star Is Bored · aichtrl boy">
-<meta property="og:description" content="一张送给你的圣诞唱片。轻触封面，翻开这份礼物。">
-<meta property="og:type" content="music.album">
-<meta property="og:site_name" content="SORRY MUSIC">
-<meta property="og:url" content="https://sorry-music.github.io/">
-<meta property="og:image" content="https://sorry-music.github.io/assets/cover.jpg">
-<meta property="og:image:width" content="1500">
-<meta property="og:image:height" content="1500">
-<meta property="og:image:alt" content="A Star Is Bored · aichtrl boy">
-<link rel="canonical" href="https://sorry-music.github.io/">
-<title>A Star Is Bored · aichtrl boy</title>
-<link rel="icon" type="image/svg+xml" href="assets/star.svg">
-<link rel="apple-touch-icon" href="assets/cover.jpg">
-<link rel="preload" as="image" href="assets/cover.jpg">
-<link rel="stylesheet" href="assets/album.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#e5dfd1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="一张送给你的圣诞唱片。轻触封面，翻开这份礼物。">
+  <meta property="og:title" content="A Star Is Bored · aichtrl boy">
+  <meta property="og:description" content="一张送给你的圣诞唱片。轻触封面，翻开这份礼物。">
+  <meta property="og:type" content="music.album">
+  <meta property="og:site_name" content="SORRY MUSIC">
+  <meta property="og:url" content="https://sorry-music.github.io/">
+  <meta property="og:image" content="https://sorry-music.github.io/assets/cover.jpg?v=e726bf2c3e99">
+  <meta property="og:image:width" content="1500">
+  <meta property="og:image:height" content="1500">
+  <meta property="og:image:alt" content="A Star Is Bored · aichtrl boy">
+  <link rel="canonical" href="https://sorry-music.github.io/">
+  <title>A Star Is Bored · aichtrl boy</title>
+  <link rel="icon" type="image/svg+xml" href="assets/star.svg">
+  <link rel="apple-touch-icon" href="assets/cover.jpg?v=e726bf2c3e99">
+  <link rel="preload" as="image" href="assets/cover-photo.png">
+  <link rel="preload" as="image" href="assets/artist.svg">
+  <link rel="preload" as="image" href="assets/back-photo.png">
+  <link rel="stylesheet" href="assets/album.css?v=e726bf2c3e99">
 </head>
-<body class="handset">
-<main id="device" aria-label="A Star Is Bored · aichtrl boy">
-  <div id="screens"></div>
-  <p role="status" id="notice" hidden></p>
-</main>
-<noscript><img style="width:min(100vw,100vh)" src="assets/cover.jpg" alt="A Star Is Bored · aichtrl boy"><p>请开启 JavaScript 后试听。</p></noscript>
-<audio preload="metadata" playsinline id="song"></audio>
-<script src="assets/art.js"></script>
-<script src="assets/player.js"></script>
+<body>
+  <main id="desk" aria-label="A Star Is Bored · aichtrl boy" aria-describedby="guide">
+    <p id="guide" class="sr">轻点封套展开，轻点书脊或滑动翻面。点歌名播放，再点一次暂停。点黑胶展开或收起播放控制，合上封套暂停。方向键翻面，空格播放或暂停，Esc 返回。</p>
+    <div id="pool" aria-hidden="true"><div></div></div>
+    <div id="album">
+      <div class="leaf" id="left">
+        <div class="paper outside" id="front">
+          <img class="cover" draggable="false" alt="A Star Is Bored · aichtrl boy" src="assets/cover-photo.png" fetchpriority="high">
+          <img class="signature" draggable="false" alt="" src="assets/artist.svg">
+          <span class="imprint" role="img" aria-label="SORRY MUSIC"></span>
+          <button class="sheet" data-do="open" aria-label="展开唱片封套"></button>
+          <button class="binding" data-do="turn" aria-label="翻到封底"></button>
+        </div>
+        <div class="paper inside" id="songs" inert>
+          <img class="signature" draggable="false" alt="aichtrl boy" src="assets/artist.svg">
+          <span class="imprint" role="img" aria-label="SORRY MUSIC"></span>
+          <button class="sheet" data-do="front" aria-label="合上封面"></button>
+        </div>
+      </div>
+      <div class="leaf" id="right">
+        <div class="paper outside" id="back" inert>
+          <div class="plate"><img draggable="false" alt="两颗星灯之间空着一个灯座" src="assets/back-photo.png"></div>
+          <span class="signature" role="img" aria-label="aichtrl boy"></span>
+          <p class="sr">Lead vocals, backing vocals &amp; choir by aichtrl boy. Special thanks to you.</p>
+          <span class="imprint" role="img" aria-label="SORRY MUSIC"></span>
+          <button class="sheet" data-do="open" aria-label="展开唱片封套"></button>
+          <button class="binding" data-do="turn" aria-label="翻回封面"></button>
+        </div>
+        <div class="paper inside" id="liner" inert>
+          <div class="inner-bag" aria-hidden="true"></div>
+          <button class="sheet" data-do="back" aria-label="合上至封底"></button>
+        </div>
+        <button id="record" data-do="record" aria-label="抽出黑胶唱片">
+          <span class="grooves"></span>
+          <span class="label" aria-hidden="true">
+            <span class="imprint"></span>
+            <img class="signature" draggable="false" alt="" src="assets/artist.svg">
+          </span>
+          <span class="hole"></span>
+          <span class="grip"></span>
+        </button>
+      </div>
+      <div id="seam" aria-hidden="true">
+        <div class="edge spine"><div><b>A Star Is Bored</b><i>aichtrl boy</i><span>SORRY MUSIC</span><span>CHRISTMAS 2026</span></div></div>
+      </div>
+      <div id="edges" aria-hidden="true">
+        <div class="edge pocket"></div>
+        <div class="edge top"></div><div class="edge bottom"></div>
+      </div>
+    </div>
+    <section id="slip" aria-label="唱片播放" inert>
+      <div class="info">
+        <span class="number" aria-hidden="true">✦</span>
+        <div class="song-space"><h2 class="currentSong" aria-live="polite">A Star Is Bored</h2></div>
+      </div>
+      <button class="collapse" data-do="collapse" aria-label="收起播放控制" title="收起播放控制">
+        <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+      </button>
+      <p class="message" role="status">正在读取曲目…</p>
+      <div class="progress" hidden>
+        <time class="elapsed">0:00</time>
+        <div class="meter">
+          <svg viewBox="0 0 480 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <path id="wave" d="M0 50H480" fill="none"/>
+              <clipPath id="heard"><rect width="0" height="100"/></clipPath>
+            </defs>
+            <use href="#wave" stroke="#a89975"/>
+            <use href="#wave" stroke="#9b211b" clip-path="url(#heard)"/>
+          </svg>
+          <input aria-label="播放进度" type="range" min="0" max="1" step=".1" value="0" disabled>
+        </div>
+        <time class="duration">–:––</time>
+      </div>
+      <button class="refresh" data-do="refresh" aria-label="刷新曲目" title="刷新曲目">
+        <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+      </button>
+      <div class="transport" hidden>
+        <button data-do="prev" aria-label="上一首" title="上一首"><svg viewBox="0 0 24 24"><path d="M4 5h2v14H4zm15 0L8 12l11 7Z"/></svg></button>
+        <button data-do="play" aria-label="播放" title="播放"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg></button>
+        <button data-do="next" aria-label="下一首" title="下一首"><svg viewBox="0 0 24 24"><path d="M18 5h2v14h-2zM5 5l11 7-11 7Z"/></svg></button>
+      </div>
+    </section>
+    <p id="notice" role="status" hidden></p>
+  </main>
+  <noscript><p>请开启 JavaScript 后试听。</p><img src="assets/cover.jpg?v=e726bf2c3e99" width="100%" alt="A Star Is Bored"></noscript>
+  <audio id="song" playsinline preload="metadata"></audio>
+  <script src="assets/art.js?v=e726bf2c3e99"></script>
+  <script src="assets/pressing.js?v=e726bf2c3e99"></script>
+  <script src="assets/player.js?v=e726bf2c3e99"></script>
+  <script src="assets/sleeve.js?v=e726bf2c3e99"></script>
 </body>
 </html>
