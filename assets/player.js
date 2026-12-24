@@ -12,16 +12,22 @@ const player = (() => {
   const playButton = $('[data-do="play"]'), refresh = $('.refresh');
   const elapsed = $('.elapsed'), duration = $('.duration'), message = $('.message');
   const editionKey = 'sorry-music.a-star-is-bored.2026.bonus';
-  let earned = false;
-  try { earned = localStorage.getItem(editionKey)==='05' } catch { /* Private WebViews may deny storage. */ }
+  const secondsKey = editionKey+'.seconds';
+  const unlockSeconds = 25;
+  let earned = false, heard = 0, lastPosition = null;
+  try {
+    earned = localStorage.getItem(editionKey)==='05';
+    const saved = Number(localStorage.getItem(secondsKey));
+    if (saved>0 && saved<unlockSeconds) heard=saved;
+  } catch { /* Private WebViews may deny storage. */ }
   const embedded = window.localPressing;
   const delivery = albumDelivery(song);
   const valid = seconds => Number.isFinite(seconds) && seconds > 0;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
-  let index = -1, available = [], expected = 0;
+  let index = -1, available = [];
   let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
   let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
-  let heard=[], resumeAt=0, firstPlay=0, lastStall=-Infinity;
+  let resumeAt=0, firstPlay=0, lastStall=-Infinity;
   let recoveryTimer=0, buffering=false;
   function cancelRecovery() {
     clearTimeout(recoveryTimer);
@@ -47,7 +53,7 @@ const player = (() => {
   const hasBonus = () => available.includes(bonusIndex);
 
   // An unlock belongs to this album and browser, independent of a Pages rebuild.
-  // Only the completed unlock is stored. A partial listen leaves no history.
+  // Only a total number of seconds is kept until the bonus appears.
   function refreshList(first = false) {
     const before = hasBonus();
     available = tracks.flatMap((track,i) => track.src && (i!==bonusIndex || earned) ? [i] : []);
@@ -55,9 +61,10 @@ const player = (() => {
   }
   function unlock() {
     earned = true;
-    expected = 0;
-    try { localStorage.setItem(editionKey,'05') } catch { /* The track stays available in this tab. */ }
-    pause();
+    try {
+      localStorage.setItem(editionKey,'05');
+      localStorage.removeItem(secondsKey);
+    } catch { /* The track stays available in this tab. */ }
     refreshList(true);
   }
   window.addEventListener('storage',event=>{
@@ -182,6 +189,9 @@ const player = (() => {
     else play();
   }
   function loadURL(src, at=0, allowPreroll=false) {
+    // Capture the previous source before a track change or network fallback.
+    saveListening();
+    lastPosition=null;
     cancelRecovery();
     revision++;
     clearTimeout(stallTimer);
@@ -201,16 +211,25 @@ const player = (() => {
     if (buffering) resumeWhenReady(7200);
     else if (wantsPlay) play();
   }
-  function keepPlayed() {
-    const spans=song.played;
-    for (let i=0;i<spans.length;i++) heard.push([spans.start(i),spans.end(i)]);
+  // Count movement between seeks. A replay counts again, a jump never does.
+  // The media clock stops on its own while paused or waiting for the network.
+  function checkBonus() {
+    if (earned || song.seeking) return;
+    const now=song.currentTime;
+    if (lastPosition!==null) heard+=Math.max(0,now-lastPosition);
+    lastPosition=song.paused ? null : now;
+    if (heard>=unlockSeconds && tracks[bonusIndex].src) unlock();
   }
-  // Keep the playhead and already heard intervals if the connection
-  // deteriorates. Switching copies must neither award nor lose the bonus.
+  function saveListening() {
+    checkBonus();
+    if (earned || !heard) return;
+    try {
+      if (heard>Number(localStorage.getItem(secondsKey))) localStorage.setItem(secondsKey,String(heard));
+    } catch { /* Counting still works without storage. */ }
+  }
   function recover() {
     clearTimeout(stallTimer);
     if (sourceIndex+1>=urls.length) { report(false); return }
-    keepPlayed();
     const at=song.currentTime || resumeAt;
     const src=urls[++sourceIndex];
     if (src===current()?.web?.[80]) delivery.reduce();
@@ -218,14 +237,12 @@ const player = (() => {
   }
   function select(i, start=false, automatic=false) {
     if (i===bonusIndex && !hasBonus()) return;
-    if (!automatic) expected=0;
     document.dispatchEvent(new Event('trackchange'));
     if (!automatic) pause();
     clearNotice();
     index=i;
     urls=delivery.sources(current());
     sourceIndex=0;
-    heard=[];
     resumeAt=0;
     seekTime=-Infinity;
     failure=false;
@@ -248,37 +265,24 @@ const player = (() => {
   }
   function jump(to) {
     if (!seek.disabled && Number.isFinite(to)) {
+      checkBonus();
+      lastPosition=null;
       song.currentTime = Math.max(0, Math.min(song.duration,to));
       progress();
     }
   }
 
-  // Pauses and replays preserve what has been heard. Gaps and manual skips do not.
-  function heardWholeTrack() {
-    let through = 0;
-    keepPlayed();
-    for (const [start,end] of heard.sort((a,b)=>a[0]-b[0])) {
-      if (start>through+.1) return false;
-      through=Math.max(through,end);
-    }
-    return valid(song.duration) && through>=song.duration-.1;
-  }
+  for (const event of ['playing','timeupdate','seeked']) song.addEventListener(event,checkBonus);
+  song.addEventListener('pause',saveListening);
+  window.addEventListener('pagehide',saveListening);
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) saveListening() });
   song.onended = () => {
     if (!song.ended) return;
     progress();
     const pos = available.indexOf(index);
     if (pos<0) { pause(); return }
-    if (!earned) {
-      expected = index===expected && heardWholeTrack() ? expected+1 : 0;
-      // Do not fetch or start 05 as a side effect of earning it. On future
-      // listens it is a regular title in the queue, including next/previous.
-      if (expected===bonusIndex && tracks[bonusIndex].src) {
-        unlock();
-        return;
-      }
-    }
     if (pos<available.length-1) select(available[pos+1],true,true);
-    else { expected = 0; pause() }
+    else pause();
   };
   function catalog(data) {
     if (!Array.isArray(data?.files) || !/^\d+$/.test(data.release)) throw Error('Invalid catalog');
@@ -353,6 +357,7 @@ const player = (() => {
     updateButtons();
   };
   song.onseeking = () => {
+    lastPosition=null;
     clearTimeout(stallTimer);
     seekTime=performance.now();
   };

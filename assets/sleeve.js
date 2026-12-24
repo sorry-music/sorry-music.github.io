@@ -347,7 +347,7 @@
     const finish = () => {
       settle(next,listen,options.keyboard);
       busy = false;
-      options.finished?.();
+      revealSong();
     };
     if (!distance && pose.listen === +listen) return finish();
     const duration = options.snap ? 100+220*distance : distance ? 215+305*distance : 270;
@@ -363,40 +363,40 @@
     songs.querySelector('g[data-track="'+i+'"]').classList.remove('queued');
     cued = null;
   }
-  // Only the listener who just earned the extra pressing sees the reveal.
-  // Returning listeners find five ordinary printed rows without a prompt.
-  function revealSong() {
-    if (document.hidden) {
-      document.addEventListener('visibilitychange',revealSong,{once:true});
-      return;
-    }
-    if (busy || gesture || player.running || !player.hasBonus) return;
-    const appear = ()=>{
-      if (!player.hasBonus) return;
-      const status = document.createElement('span');
-      status.className='sr';
-      status.setAttribute('role','status');
-      desk.append(status);
-      requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
-      if (media.matches || !rows[bonusIndex].row.animate) return;
+  // Wait for the listener to open the sleeve. Never move the slider or hide
+  // playback controls just because the track list grew.
+  let pendingReveal = false;
+  function revealSong(reflow = false) {
+    if (!pendingReveal || face || busy || gesture?.onRail || document.hidden) return;
+    pendingReveal = false;
+    const entry = rows[bonusIndex].row;
+    entry.style.removeProperty('opacity');
+    const status = document.createElement('span');
+    status.className='sr';
+    status.setAttribute('role','status');
+    desk.append(status);
+    requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
+    if (media.matches || !entry.animate) return;
+    if (reflow) {
       const timing = {duration:465,easing:'cubic-bezier(.22,.74,.32,1)'};
       rows.slice(0,bonusIndex).forEach(({row},i)=>{
         const from = 444+i*150, to = 421+i*123;
         row.animate([{transform:'translateY('+from+'px)'},{transform:'translateY('+to+'px)'}],timing);
       });
-      const entry=rows[bonusIndex].row;
-      entry.animate([{opacity:0},{opacity:1}],{delay:340,duration:740,easing:'ease-out',fill:'backwards'});
-      const letters=entry.children[1];
-      letters.animate([{fill:brass},{fill:cream}],{delay:540,duration:1300,fill:'backwards'});
-    };
-    if (face || listening) show(0,false,{finished:appear});
-    else appear();
+    }
+    const delay = reflow ? 340 : 0;
+    entry.animate([{opacity:0},{opacity:1}],{delay,duration:740,easing:'ease-out',fill:'backwards'});
+    entry.children[1].animate([{fill:brass},{fill:cream}],{delay:delay+200,duration:1300,fill:'backwards'});
   }
   document.addEventListener('editionchange',event=>{
     disarm();
     setEdition();
-    if (event.detail.first) revealSong();
+    pendingReveal = event.detail.first && player.hasBonus;
+    if (!pendingReveal) return;
+    rows[bonusIndex].row.style.opacity='0';
+    revealSong(true);
   });
+  document.addEventListener('visibilitychange',()=>revealSong());
 
   function trackPress(button,keyboard) {
     const i = +button.dataset.track;
