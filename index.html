@@ -371,26 +371,27 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
   position:absolute; bottom:5%; left:50%; transform:translateX(-50%); padding:10px 16px;
   margin:0; background:var(--ink); color:var(--paper); font:14px/1.4 sans-serif; white-space:nowrap;
 }
-.bonus-note {
-  position:absolute; z-index:5; pointer-events:none; margin:0;
-  transform:translate(-50%,-50%); white-space:nowrap;
-  display:flex; align-items:center; gap:.62em; padding:.64em 1em .64em 1.15em;
-  font:clamp(16px,2vmin,18px)/1.4 "Songti SC","Noto Serif CJK SC",SimSun,serif;
-  letter-spacing:.06em; color:var(--paper); background:var(--ink);
-  outline:1px solid #e5bc796b; outline-offset:-3px;
-  box-shadow:0 1px 2px #34221066,0 4px 11px #3524143b;
-  animation:note-in .26s ease-out;
+/* The parcel stays above the rail, separate from the moving sleeve. */
+#gift {
+  position:absolute; z-index:7; right:clamp(3px,1.1vw,18px); top:clamp(4px,18% - 54px,108px);
+  width:clamp(44px,14vw,82px); height:clamp(44px,14vw,82px); touch-action:manipulation;
+  animation:deliver .62s cubic-bezier(.22,.72,.28,1) both;
 }
-.bonus-note::before {
-  content:""; width:.8em; height:.8em; background:#f8c578;
-  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%);
+#gift img {
+  object-fit:contain; filter:drop-shadow(1px 2px 1px #3a1e0e55) drop-shadow(1px 6px 5px #41220f39);
+  transition:transform .18s;
 }
-.bonus-note::after {
-  content:""; position:absolute; inset:0; background:var(--grain); opacity:.065;
+#gift:active img { transform:translateY(2px) scale(.94) }
+@keyframes deliver {
+  from { opacity:0; transform:translateY(-17px) rotate(-8deg) }
+  68% { opacity:1; transform:translateY(2px) rotate(3deg) }
+  to { opacity:1; transform:none }
 }
-.bonus-note.leaving { opacity:0; transition:opacity .32s ease }
-@keyframes note-in {
-  from { opacity:0; transform:translate(-50%,calc(-50% + 5px)) }
+@media (max-height:500px) {
+  #gift { height:clamp(44px,14vh,63px); width:clamp(44px,14vh,63px); top:6px }
+}
+@media (max-height:308px) {
+  #gift { right:54px }
 }
 @media (hover:hover) {
   .song-hit:hover::before { transform:translateY(-50%) }
@@ -449,11 +450,91 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 @media (prefers-reduced-motion:reduce) {
   #latch .brass, #songs .song-hit::after { transition:none }
 }
+
+/* A folded lyric sheet slips out above the playback controls. */
+#slip .lyrics-key {
+  width:auto; height:34px; flex-shrink:0; padding:0 6px; border-radius:1px;
+  font: 15px/1.25 "Songti SC",SimSun,serif; color:var(--ink);
+  white-space:nowrap; letter-spacing:.06em; position:relative;
+}
+#slip .lyrics-key[aria-expanded=true] {color:#a32a20}
+#slip .lyrics-key[aria-expanded=true]::after {
+  content:''; position:absolute; left:6px; right:6px; bottom:4px; height:1px; background:#b53f2e;
+}
+#slip .info {gap:clamp(5px,1.9cqw,10px)}
+#slip .song-space {min-width:0}
+#slip .lyrics-key:focus-visible {outline:1px solid #b78a45}
+#desk.turning #paper-slot,#paper-slot[data-rest=no] {visibility:hidden}
+#paper-slot {
+  position:absolute; z-index:4; padding:12px 9px 0;
+  overflow:hidden; pointer-events:none;
+}
+#desk #leaflet {
+  --wine:#a6251e; --brass:#b27d31;
+  width:100%; height:100%; overflow:hidden; position:relative;
+  color:var(--ink);
+  background:linear-gradient(180deg,#ffffed50 0%,transparent 60%,#b68b500c 94%,#613d161c),
+     linear-gradient(100deg,#f1e4c6,#fff4de 25%,#faefd7 72%,#f3e4c8);
+  box-shadow:0 0 0 .65px #644b2380, 1px -3px 8px #21180952, inset 0 1px 0 #fffff5;
+  border-radius:2px 2px 0 0; pointer-events:auto;
+  transition:transform .36s cubic-bezier(.2,.76,.24,1);
+  transform:translateY(var(--slide));
+}
+#desk #leaflet::before{
+  position:absolute; inset:0; pointer-events:none; content:''; background:var(--grain); opacity:.078; mix-blend-mode:multiply;
+}
+#desk #leaflet[aria-hidden=true] {transform:translateY(calc(100% + 15px));pointer-events:none}
+#leaflet .ornament {display:flex; align-items:center; justify-content:center; gap:12px; height:var(--head); width:100%; touch-action:none; flex:none}
+#leaflet .ornament:focus-visible {outline-offset:-4px}
+#leaflet .ornament::before,#leaflet .ornament::after {
+  content:''; width:24%; height:1px; background:#b0843b99;
+}
+#leaflet .gold {width:12px; height:12px; background:#b68133;
+  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%)}
+#leaflet .words {font-family:Georgia,"Times New Roman","Songti SC",serif}
+.strip #leaflet {display:flex; flex-direction:column; align-items:center; padding:0 8px}
+.strip #leaflet .words {display:flex; width:100%;height:var(--verse);flex:none;align-items:center;justify-content:center; text-align:center;touch-action:none;cursor:n-resize}
+.strip #leaflet p {margin:0; font-size:var(--lyrics-size); line-height:1.23; letter-spacing:-.012em; text-wrap:balance}
+.strip #leaflet .ornament::before,.strip #leaflet .ornament::after {width:16%}
+.strip #leaflet .gold {width:10px;height:10px}
+#leaflet p {white-space:pre-line}
+.sheet #leaflet {padding:0 0 9px;display:flex;flex-direction:column}
+.sheet #leaflet .ornament {height:clamp(28px,14%,55px)}
+.sheet #leaflet.browsing .ornament::before,.sheet #leaflet.browsing .ornament::after{width:14%}
+.sheet #leaflet.browsing .gold {display:none}
+.sheet #leaflet .return {color:#a32a20; font-size:14px; line-height:1.3}
+.sheet #leaflet .words {
+   position:relative; flex:auto; min-height:0; margin:0 4%;
+   overflow-y:auto; scrollbar-width:none; touch-action:pan-y; overscroll-behavior:contain;
+   font-size:var(--lyrics-size); line-height:1.23; scroll-behavior:auto;
+   -webkit-mask-image:linear-gradient(to bottom, transparent 4%,#000 9%,#000 87%,transparent 95%);
+   mask-image:linear-gradient(to bottom, transparent 4%,#000 9%,#000 87%,transparent 95%);
+}
+.sheet #leaflet .words::-webkit-scrollbar {display:none}
+.sheet #leaflet p {
+  position:relative; padding:0; margin:0 4% .48em 10%; color:#354939; text-wrap:balance;
+  transition:color .2s; overflow-wrap:break-word;
+}
+.sheet #leaflet p:first-child {margin-top:13%}
+.sheet #leaflet p:last-child {margin-bottom:13%}
+.sheet #leaflet p.current {color:var(--wine)}
+.sheet #leaflet p.current::before{
+  content:''; width:.52em; height:.52em; background:var(--wine); position:absolute; left:-.98em; top:.31em;
+  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%);
+}
+@media(max-width:350px){
+  #slip .lyrics-key{font-size:14px;padding:0 4px}
+  #slip .info .number{padding-right:5px}
+}
 </style>
 </head>
 <body>
   <main id="desk" aria-label="A Star Is Bored · aichtrl boy" aria-describedby="guide">
-    <p id="guide" class="sr">右侧滑轨从上到下依次是封面、内页、封底。拖动滑块或点按滑轨翻页。聚焦滑块后也能用上下方向键翻页。点露出的黑胶或按空格播放或暂停。内页点歌名选中，再点同一首播放。翻页时音乐继续，曲目按顺序连播。</p>
+    <p id="guide" class="sr">右侧滑轨从上到下依次是封面、内页、封底。拖动滑块或点按滑轨翻页。聚焦滑块后也能用上下方向键翻页。点露出的黑胶或按空格播放或暂停。内页点歌名选中，再点同一首播放。点歌词显示当前句，点金星展开整页。翻页时音乐继续，曲目按顺序连播。</p>
+    <button id="gift" hidden type="button" aria-label="拆开圣诞礼盒" title="拆开圣诞礼盒">
+      <img draggable="false" alt="" src="data:image/webp;base64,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">
+    </button>
+    <div class="sr" role="status" id="edition-status"></div>
     <div id="latch" role="slider" tabindex="0" aria-label="封套翻页" aria-orientation="vertical"
          aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-valuetext="封面" aria-controls="album">
       <span class="slot" aria-hidden="true"><i></i></span>
@@ -504,6 +585,7 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
       <div class="info">
         <span class="number" aria-hidden="true">✦</span>
         <div class="song-space"><h2 class="currentSong" aria-live="polite">A Star Is Bored</h2></div>
+        <button class="lyrics-key" type="button" aria-expanded="false" aria-controls="leaflet" hidden>歌词</button>
       </div>
       <button class="collapse" data-do="collapse" aria-label="收起播放控制" title="收起播放控制">
         <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
@@ -613,23 +695,28 @@ const player = (() => {
   const song = $('#song'), slip = $('#slip'), seek = $('.progress input');
   const playButton = $('[data-do="play"]'), refresh = $('.refresh');
   const elapsed = $('.elapsed'), duration = $('.duration'), message = $('.message');
-  const editionKey = 'sorry-music.a-star-is-bored.2026.bonus';
-  const secondsKey = editionKey+'.seconds';
-  const unlockSeconds = 25;
-  let earned = false, heard = 0, lastPosition = null;
-  try {
-    earned = localStorage.getItem(editionKey)==='05';
-    const saved = Number(localStorage.getItem(secondsKey));
-    if (saved>0 && saved<unlockSeconds) heard=saved;
-  } catch { /* Private WebViews may deny storage. */ }
   const embedded = window.localPressing;
+  const gift = $('#gift'), status = $('#edition-status');
+  // The former 25-second edition must not open a new Christmas present.
+  const editionKey = 'sorry-music.a-star-is-bored.2026.gift';
+  const secondsKey = editionKey+'.seconds';
+  const halfway = tracks.slice(0,bonusIndex).reduce((sum,{id})=>
+    sum + (embedded?.audio?.[id+'.mp3']?.duration || 0),0)/2;
+  let earned = false, wrapped = false, heard = 0, lastPosition = null, savedAt = 0;
+  try {
+    const state = localStorage.getItem(editionKey);
+    earned = state==='05';
+    wrapped = state==='wrapped';
+    const saved = Number(localStorage.getItem(secondsKey));
+    if (saved>0 && saved<=halfway) heard=savedAt=saved;
+  } catch { /* Private WebViews may deny storage. */ }
   const delivery = albumDelivery(song);
   const valid = seconds => Number.isFinite(seconds) && seconds > 0;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
   let index = -1, available = [];
   let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
   let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
-  let resumeAt=0, firstPlay=0, lastStall=-Infinity;
+  let resumeAt=0, firstPlay=0, lastStall=-Infinity, lastData=0, bufferedEnd=0;
   let recoveryTimer=0, buffering=false, reconnected=false;
   function clearStall() {
     clearTimeout(stallTimer);
@@ -650,6 +737,11 @@ const player = (() => {
   function warmNext() {
     if (song.paused || !wantsPlay || song.seeking || !valid(song.duration)) return;
     const spans=song.buffered;
+    const end=spans.length ? spans.end(spans.length-1) : 0;
+    if (end!==bufferedEnd) {
+      bufferedEnd=end;
+      lastData=performance.now();
+    }
     if (!spans.length || spans.start(0)>.1 || spans.length!==1 || spans.end(0)<song.duration-.12) return;
     if (performance.now()-loadTime<18000) loadedQuickly=true;
     if (!loadedQuickly || song.duration-song.currentTime>24) return;
@@ -664,19 +756,35 @@ const player = (() => {
   function refreshList(first = false) {
     const before = hasBonus();
     available = tracks.flatMap((track,i) => track.src && (i!==bonusIndex || earned) ? [i] : []);
+    if (gift) gift.hidden=!(wrapped && !earned && tracks[bonusIndex].src);
     if (before!==hasBonus()) document.dispatchEvent(new CustomEvent('editionchange',{detail:{first}}));
   }
-  function unlock() {
-    earned = true;
+  function saveEdition(value) {
     try {
-      localStorage.setItem(editionKey,'05');
+      localStorage.setItem(editionKey,value);
       localStorage.removeItem(secondsKey);
-    } catch { /* The track stays available in this tab. */ }
+    } catch { /* Keep the edition in this tab if storage is disabled. */ }
+  }
+  function openGift() {
+    if (earned || !wrapped || !tracks[bonusIndex].src) return false;
+    earned=true;
+    wrapped=false;
+    saveEdition('05');
     refreshList(true);
+    // Start during the gesture so a mobile browser can authorize playback.
+    select(bonusIndex,true);
+    return true;
   }
   window.addEventListener('storage',event=>{
-    if (event.key!==editionKey || event.newValue!=='05' || earned) return;
-    earned = true;
+    if (earned) return;
+    if (event.key===secondsKey && !wrapped) {
+      const total=Number(event.newValue);
+      if (total>heard && total<=halfway) heard=savedAt=total;
+      return;
+    }
+    if (event.key!==editionKey || !['05','wrapped'].includes(event.newValue)) return;
+    earned=event.newValue==='05';
+    wrapped=!earned;
     refreshList();
   });
 
@@ -801,7 +909,8 @@ const player = (() => {
     lastPosition=null;
     cancelRecovery();
     revision++;
-    loadTime=performance.now();
+    loadTime=lastData=performance.now();
+    bufferedEnd=0;
     loadedQuickly=false;
     firstPlay=0;
     lastStall=-Infinity;
@@ -820,18 +929,27 @@ const player = (() => {
   // Count movement between seeks. A replay counts again, a jump never does.
   // The media clock stops on its own while paused or waiting for the network.
   function checkBonus() {
-    if (earned || song.seeking) return;
+    if (earned || wrapped || !halfway || song.seeking || index<0 || index>=bonusIndex) return;
     const now=song.currentTime;
     if (lastPosition!==null) heard+=Math.max(0,now-lastPosition);
     lastPosition=song.paused ? null : now;
-    if (heard>=unlockSeconds && tracks[bonusIndex].src) unlock();
+    if (heard>halfway && tracks[bonusIndex].src) {
+      wrapped=true;
+      saveEdition('wrapped');
+      refreshList();
+      if (status) status.textContent='圣诞礼盒到了，可以拆开了。';
+    } else if (heard-savedAt>=15) storeSeconds();
   }
-  function saveListening() {
-    checkBonus();
-    if (earned || !heard) return;
+  function storeSeconds() {
+    if (earned || wrapped || heard<=savedAt) return;
+    savedAt=heard;
     try {
       if (heard>Number(localStorage.getItem(secondsKey))) localStorage.setItem(secondsKey,String(heard));
     } catch { /* Counting still works without storage. */ }
+  }
+  function saveListening() {
+    checkBonus();
+    storeSeconds();
   }
   function canReduce() {
     return urls[sourceIndex]===current()?.web?.[128] && urls[sourceIndex+1]===current()?.web?.[80];
@@ -997,13 +1115,16 @@ const player = (() => {
   song.onseeking = () => {
     lastPosition=null;
     watchStall();
-    seekTime=performance.now();
+    seekTime=lastData=performance.now();
   };
   song.onwaiting = () => {
     document.body.classList.remove('playing');
     updateButtons();
     const now=performance.now();
     if (!firstPlay || song.seeking || now-seekTime<1500) return watchStall();
+    // A silent transfer may have drained seconds of buffered audio before
+    // the first wait. Allow a short grace period for an in-flight chunk.
+    if (!reconnected && now-lastData>3000) return watchStall(360);
     if (!canReduce()) return watchStall(1800);
     // An isolated underrun may recover immediately. Short but recurring
     // starvation, or a very slow first read, calls for the smaller copy.
@@ -1066,6 +1187,7 @@ const player = (() => {
     get running() { return wantsPlay || (!song.paused && !song.ended && !song.error) },
     get shownIndex() { return index },
     get hasBonus() { return hasBonus() },
+    openGift,
     toggle
   };
 })();
@@ -1217,7 +1339,7 @@ const player = (() => {
   const css = (name, value) => desk.style.setProperty(name, value);
   let tall, closed, opened, withSlip, size, depth, peek, slipH;
   let viewportWidth, viewportHeight, inset, closedWithSlip, slipGap;
-  let bonusNote;
+  const gift = el('gift');
   // fold -1 = front, 0 = open, 1 = back. Both cover panels hinge on the long edges of the spine.
   const spineRatio = .022;
   const pose = {fold:-1, listen:0};
@@ -1289,7 +1411,6 @@ const player = (() => {
     css('--slip-height',px(slipH));
     desk.style.perspective = px(Math.max(1200,5.8*Math.max(closed,opened)));
     draw();
-    placeNote();
   }
 
   function draw() {
@@ -1411,7 +1532,6 @@ const player = (() => {
   }
   function show(next, listen = listening, options = {}) {
     if (busy) return;
-    if (next!==face || listen!==listening) bonusNote?.classList.add('leaving');
     busy = true;
     destination = next;
     listening = listen;
@@ -1422,7 +1542,6 @@ const player = (() => {
     const finish = () => {
       settle(next,listen,options.keyboard);
       busy = false;
-      showNote();
       revealSong();
     };
     if (!distance && pose.listen === +listen) return finish();
@@ -1439,46 +1558,7 @@ const player = (() => {
     songs.querySelector('g[data-track="'+i+'"]').classList.remove('queued');
     cued = null;
   }
-  // Use the space above the jacket, or the lower grooves on tight screens.
-  function placeNote() {
-    if (!bonusNote) return;
-    const area=desk.getBoundingClientRect();
-    const paper=(face<0 ? front : face>0 ? back : songs).getBoundingClientRect();
-    const gap=paper.top-area.top, h=bonusNote.offsetHeight;
-    let x=area.width/2-inset, y;
-    if (gap>=h+14) {
-      y=gap-h/2-Math.min(22,(gap-h)/2);
-    } else if (!face) {
-      const vinyl=liner.getBoundingClientRect();
-      x=vinyl.left-area.left+vinyl.width/2;
-      y=vinyl.top-area.top+vinyl.height*.76;
-    } else {
-      y=gap+paper.height/2;
-    }
-    bonusNote.style.left=px(x);
-    bonusNote.style.top=px(y);
-  }
-  let pendingNote = false;
-  function showNote() {
-    if (!pendingNote || busy || gesture?.onRail || document.hidden) return;
-    pendingNote=false;
-    const note=document.createElement('p');
-    note.className='bonus-note';
-    note.setAttribute('aria-hidden','true');
-    note.textContent='对了，还有一首。';
-    desk.append(note);
-    bonusNote=note;
-    placeNote();
-    setTimeout(()=>note.classList.add('leaving'),3500);
-    setTimeout(()=>{ note.remove(); bonusNote=null },3850);
-    const status = document.createElement('span');
-    status.className='sr';
-    status.setAttribute('role','status');
-    desk.append(status);
-    requestAnimationFrame(()=>{ status.textContent='曲目表已加入第五首，圣诞结。' });
-  }
-  // Wait for the listener to open the sleeve. Never move the slider or hide
-  // playback controls just because the track list grew.
+  // Animate the new line only in the tab where the gift was opened.
   let pendingReveal = false;
   function revealSong(reflow = false) {
     if (!pendingReveal || face || busy || gesture?.onRail || document.hidden) return;
@@ -1500,15 +1580,20 @@ const player = (() => {
   document.addEventListener('editionchange',event=>{
     disarm();
     setEdition();
-    pendingNote = pendingReveal = event.detail.first && player.hasBonus;
+    pendingReveal = event.detail.first && player.hasBonus;
     if (!pendingReveal) return;
-    showNote();
+    el('edition-status').textContent='第五首，圣诞结。';
     rows[bonusIndex].row.style.opacity='0';
     revealSong(true);
   });
-  document.addEventListener('visibilitychange',()=>{
-    showNote();
-    revealSong();
+  document.addEventListener('visibilitychange',()=>revealSong());
+  gift?.addEventListener('click',event=>{
+    if (gesture || gift.hidden) return;
+    interrupt();
+    disarm();
+    if (!player.openGift()) return;
+    show(0,true);
+    if (event.detail===0) latch.focus({preventScroll:true});
   });
 
   function trackPress(button,keyboard) {
@@ -1588,6 +1673,7 @@ const player = (() => {
     if (!event.isPrimary || event.button!==0 || gesture) return;
     suppressClick = false;
     const target = event.target;
+    if (target.closest('#paper-slot')) return;
     const button = target.closest('button');
     if (button?.dataset.do!=='track') disarm();
     const onRail = !!target.closest('#latch');
@@ -1609,7 +1695,6 @@ const player = (() => {
       g.moving = suppressClick = true;
       disarm();
       if (!g.onRail) return;
-      bonusNote?.classList.add('leaving');
       desk.classList.add('dragging','turning');
     }
     if (!g.onRail) return;
@@ -1647,7 +1732,7 @@ const player = (() => {
     const button=g.button;
     if (event.type!=='pointerup' || g.moving || Math.hypot(event.clientX-g.x,event.clientY-g.y)>=7 ||
         button!==event.target.closest('button') || button.disabled || button.closest('[inert]')) return;
-    if (slip.contains(button)) button.click();
+    if (slip.contains(button) || button===gift) button.click();
     else if (!busy && button===record) pressRecord(false);
     else if (!busy && !face && button.dataset.do==='track') trackPress(button,false);
   }
@@ -1692,6 +1777,180 @@ const player = (() => {
   }));
   if (window.ResizeObserver) new ResizeObserver(measure).observe(desk);
   else window.addEventListener('resize',measure);
+})();
+</script>
+  <script type="application/json" id="lyric-data">[[[1.31,"Happy Christmas"],[4.36,"Ah, ah, mmm, whoa…"],[10.208,""],[12.6,"Ooh…"],[18.26,"Last Christmas, I gave you my heart"],[22.25,"But the very next day, you gave it away"],[27.26,"This year, to save me from tears"],[31.46,"I'll give it to someone special"],[36.12,"Last Christmas, I gave you my heart"],[40.17,"But the very next day, you gave it away"],[45.08,"This year, to save me from tears"],[49.42,"I'll give it to someone special"],[53.092,""],[72.5,"Once bitten and twice shy"],[76.93,"I keep my distance, but you still catch my eye"],[81.61,"Tell me, baby, do you recognize me?"],[85.89,"Well, it's been a year, it doesn't surprise me"],[90.66,"Happy Christmas"],[92.12,"I wrapped it up and sent it, with a note saying"],[96.77,"“I love you”, I meant it"],[99.06,"Now I know what a fool I've been"],[102.1,"But if you kissed me now, I know you'd fool me again"],[108.03,"Last Christmas, I gave you my heart"],[112.04,"But the very next day, you gave it away"],[117.03,"This year, to save me from tears"],[121.27,"I'll give it to someone special"],[125.94,"Last Christmas, I gave you my heart"],[130.02,"But the very next day, you gave it away"],[134.95,"This year, to save me from tears"],[139.25,"I'll give it to someone special"],[143.639,"Oh, my baby"],[147.36,"Oh, my baby"],[150.824,""],[159.58,"Ooh…"],[162.35,"A crowded room, friends with tired eyes"],[166.77,"I'm hiding from you and your soul of ice"],[170.66,"My God, I thought you were someone to rely on"],[175.28,"Me? I guess I was a shoulder to cry on"],[179.78,"A face on a lover with a fire in his heart"],[184.08,"A man undercover, but you tore me apart"],[186.793,""],[191.12,"Ooh, now I've found a real love"],[194.12,"You'll never fool me again"],[197.76,"Last Christmas, I gave you my heart"],[201.85,"But the very next day, you gave it away"],[206.76,"This year, to save me from tears"],[211.06,"I'll give it to someone special"],[215.595,"Last Christmas, I gave you my heart"],[219.662,"But the very next day, you gave it away"],[224.654,"This year, to save me from tears"],[228.864,"I'll give it to someone special"],[233.64,"A face on a lover with a fire in his heart"],[237.79,"A man undercover, but you tore him apart"],[242.48,"Maybe next year"],[244.659,""],[247.08,"I'll give it to someone"],[249.2,"I'll give it to someone special"],[252.75,"Special"],[256.318,"Special"],[259.828,""],[263.071,"Special"],[264.894,""]],[[0,""],[2.01,"Merry Christmas, ladies!"],[3.78,"Merry Christmas, Mister…!"],[5.84,"Are you ready to sing a little Jingle Bells?"],[8.14,"Yes!"],[10.05,"Jingle bells, jingle bells, jingle all the way"],[14.02,"Oh, what fun it is to ride in a one-horse open sleigh"],[17.92,"Jingle bells, jingle bells, jingle all the way"],[21.84,"Oh, what fun it is to ride in a one-horse open sleigh"],[25.69,"Dashing through the snow, in a one-horse open sleigh"],[29.5,"O'er the fields we go, laughing all the way"],[33.53,"Bells on bobtail ring, making spirits bright"],[37.13,"What fun it is to ride and sing a sleighing song tonight"],[41.46,"Jingle bells, j-jingle bells"],[45.55,"Jingle all the way"],[49.13,"Oh, what fun it is to ride"],[52.45,"In a one-horse open sleigh"],[57.28,"Jingle bells, j-j-j-jingle bells"],[61.14,"Jingle all the way"],[64.71,"Oh, what a lot of fun, what a lot of fun to ride"],[67.79,"And sing in a one-horse open sleigh"],[72.4,"Dashing through the snow"],[74.75,"We are dashing!"],[76.16,"In a one-horse open sleigh"],[78.64,"One-horse sleigh!"],[80.1,"O'er the fields we go"],[82.45,"O'er the fields we go!"],[84.33,"Laughing all the way"],[86.53,"All the way!"],[88.1,"Bells on bobtail ring"],[91.99,"Making spirits bright"],[95.61,"What fun it is to ride and sing"],[99.41,"A sleighing song tonight"],[103.71,"Jingle bells, jingle bells, jingle all the way"],[107.62,"Oh, what fun it is to ride in a one-horse open… oh!"],[111.52,"Jingle bells, jingle bells, jingle all the way"],[115.43,"Oh, what fun it is to ride in a one-horse open sleigh"],[119.32,"La-la, la-la…"],[125.23,"Ooh!"],[126.95,"Wa-ba-bam, da-da-da…"],[129.85,"Da-da-doo, da-da-doo…"],[133.33,"A little late! Hey!"],[134.66,"Ah, jingle bells, jingle bells"],[138.8,"Oh, what fun in a one-horse open sleigh"],[142.68,"Jingle bells, jingle bells"],[146.55,"Oh, what fun it is to ride"],[148.88,"In a one-horse open sleigh!"],[152.41,"Jingle bells, jingle bells, jingle all the way!"],[156.18,""]],[[6.882,"All I want for Christmas"],[13.734,"Is…"],[17.793,"You, yeah!"],[25.147,"I don't want a lot for Christmas"],[28.454,"There is just one thing I need"],[31.562,"I don't care about the presents"],[34.862,"Underneath the Christmas tree"],[37.997,"I just want you for my own"],[41.246,"More than you could ever know"],[44.367,"Make my wish come true"],[47.475,"All I want for Christmas"],[52.648,"Is…"],[54.277,"You, yeah!"],[60.766,"真是太难唱了。"],[63.689,"All I want for Christmas"],[70.329,"Is…"],[74.459,"You, yeah!"],[81.659,"I don't want a lot for Christmas"],[84.969,"There is just one thing I need"],[88.219,"I don't care about the presents"],[91.069,"Underneath the Christmas tree"],[94.579,"I don't need to hang my stocking"],[97.729,"There upon the fireplace"],[101.039,"Santa Claus won't make me happy"],[104.179,"With a toy on Christmas Day"],[107.309,"I just want you for my own"],[110.499,"More than you could ever know"],[113.809,"Make my wish come true"],[116.859,"All I want for Christmas is you"],[123.299,"You, baby"],[126.119,"Oh, I won't ask for much this Christmas"],[129.739,"I won't even wish for snow"],[132.989,"And I'm just gonna keep on waiting"],[136.179,"Underneath the mistletoe"],[139.339,"I won't make a list and send it"],[142.569,"To the North Pole for Saint Nick"],[145.799,"I won't even stay awake to"],[148.949,"Hear those magic reindeer click"],[152.069,"'Cause I just want you here tonight"],[155.299,"Holding on to me so tight"],[158.549,"What more can I do?"],[161.329,"Oh, baby, all I want for Christmas is you"],[168.069,"You, baby"],[171.119,"Oh, all the lights are shining"],[175.259,"So brightly everywhere"],[178.199,"And the sound of children's laughter"],[181.909,"Fills the air"],[184.729,"And everyone is singing"],[188.019,"I hear those sleigh bells ringing"],[191.299,"Santa, won't you bring me the one I really need?"],[194.449,"Won't you please bring my baby to me?"],[197.139,"Oh, I don't want a lot for Christmas"],[200.189,"This is all I'm asking for"],[203.509,"I just wanna see my baby"],[206.599,"Standing right outside my door"],[209.759,"Oh, I just want you for my own"],[213.009,"More than you could ever know"],[216.289,"Make my wish come true"],[218.889,"Oh, baby, all I want for Christmas"],[224.329,"Is…"],[226.099,"You!"],[228.799,"You, baby"],[232.109,"All I want for Christmas is you"],[235.569,"You, baby"],[238.539,"All I want for Christmas is you"],[241.949,"You, baby"],[244.909,"All I want for Christmas is you"],[248.369,"You, baby"],[251.339,"All I want for Christmas is you"],[254.749,"You, baby"],[257.709,"All I want for Christmas is you"],[261.169,"You, baby"],[264.149,""]],[[0,""],[6.02,"We wish you a merry Christmas"],[9.02,"We wish you a merry Christmas"],[11.93,"We wish you a merry Christmas"],[14.87,"And a happy New Year!"],[17.73,"Happy holidays to you"],[20.73,"Your family, your friends"],[23.61,"Happy holidays, merry Christmas"],[26.64,"And a happy New Year!"],[29.34,""],[30.03,"Let's clap!"],[31.26,""],[32.6,"We all do a little clapping"],[35.53,"We all do a little clapping"],[38.49,"We all do a little clapping"],[41.87,"Christmas is here!"],[44.09,""],[45.05,"Let's jump!"],[46.45,""],[47.3,"We all do a little jumping"],[50.25,"We all do a little jumping"],[53.22,"We all do a little jumping"],[56.62,"Christmas is here!"],[59.34,"Let's stomp!"],[60.74,""],[62.09,"We all do a little stomping"],[65.06,"We all do a little stomping"],[67.98,"We all do a little stomping"],[71.43,"Christmas is here!"],[74.17,"Shh! Let's whisper!"],[76.85,"We all do a little whispering"],[79.68,"We all do a little whispering"],[82.73,"We all do a little whispering"],[86.13,"Christmas is here!"],[88.43,""],[89.83,"Big voices!"],[91.63,"We wish you a merry Christmas"],[94.54,"We wish you a merry Christmas"],[97.43,"We wish you a merry Christmas"],[100.46,"And a happy New Year!"],[103.82,"圣诞快乐"],[105.2,""]],[[41.989,"我住的城市从不下雪"],[48.079,"记忆却堆满冷的感觉"],[54.079,"思念的旺季，霓虹扫过喧哗的街"],[60.409,"把快乐赶得好远"],[66.569,"落单的恋人最怕过节"],[72.419,"只能独自庆祝，尽量喝醉"],[78.809,"我爱过的人，没有一个留在身边"],[84.999,"寂寞它陪我过夜"],[90.419,"Merry, merry Christmas"],[93.489,"Lonely, lonely Christmas"],[96.029,"想祝福不知该给谁"],[99.169,"爱被我们打了死结"],[102.669,"Lonely, lonely Christmas"],[105.729,"Merry, merry Christmas"],[108.359,"写了卡片能寄给谁"],[111.339,"心碎得像街上的纸屑"],[116.819,""],[131.129,"落单的恋人最怕过节"],[137.029,"只能独自庆祝，尽量喝醉"],[143.429,"我爱过的人，没有一个留在身边"],[149.599,"寂寞它陪我过夜"],[154.939,"Merry, merry Christmas"],[158.069,"Lonely, lonely Christmas"],[160.659,"想祝福不知该给谁"],[163.809,"爱被我们打了死结"],[167.289,"Lonely, lonely Christmas"],[170.309,"Merry, merry Christmas"],[172.889,"写了卡片能寄给谁"],[175.979,"心碎得像街上的纸屑"],[182.149,"电话不接，不要被人"],[185.209,"发现我整夜都关在房间"],[188.339,"狂欢的笑声"],[189.859,"听来像哀悼的音乐"],[194.349,"眼眶的泪，温热冻结"],[197.569,"望着电视里的无聊节目"],[200.609,"瘫在沙发上"],[202.189,"变成没知觉的植物"],[205.969,""],[207.149,"Merry, merry Christmas"],[210.259,"Lonely, lonely Christmas"],[212.889,"想祝福不知该给谁"],[216.029,"爱被我们打了死结"],[219.609,"Lonely, lonely Christmas"],[222.689,"Merry, merry Christmas"],[225.229,"写了卡片能寄给谁"],[228.249,"心碎得像街上的纸屑"],[233.259,"Oh…"],[234.889,"Merry, merry Christmas"],[237.969,"Lonely, lonely Christmas"],[240.579,"想祝福不知该给谁"],[243.769,"爱被我们打了死结"],[247.269,"Lonely, lonely Christmas"],[250.329,"Merry, merry Christmas"],[252.909,"写了卡片能寄给谁"],[255.959,"心碎得像街上的纸屑"],[262.019,"谁来陪我过这圣诞节"],[267.409,""],[276.789,"Merry Christmas."],[278.369,""]]]</script>
+  <script>'use strict';
+(() => {
+  const $=selector=>document.querySelector(selector);
+  const desk=$('#desk'), audio=$('#song'), slip=$('#slip'), key=$('.lyrics-key');
+  const data=$('#lyric-data'), quiet=matchMedia('(prefers-reduced-motion: reduce)');
+  const slot=document.createElement('div');
+  slot.id='paper-slot';
+  slot.dataset.rest='no';
+  slot.innerHTML='<section id="leaflet" aria-hidden="true" inert><button class="ornament" type="button"><i class="gold" aria-hidden="true"></i><span class="return" hidden>回到当前句</span></button><div class="words"></div></section>';
+  desk.append(slot);
+  const sheet=$('#leaflet'), words=sheet.querySelector('.words');
+  const pull=sheet.querySelector('.ornament'), back=sheet.querySelector('.return');
+  let sheets, lines=[], rows=[], index=-1, cue=-2, opened=false, full=false;
+  let manual=false, frame=0, pointer;
+  const clamp=(a,x,b)=>Math.max(a,Math.min(x,b));
+  const px=n=>Math.round(n)+'px';
+  function setMode(expanded) {
+    full=expanded;
+    slot.className=full?'sheet':'strip';
+    pull.setAttribute('aria-expanded',String(full));
+    words.tabIndex=full?0:-1;
+    words.replaceChildren(...(full?rows.filter(Boolean):[]));
+    setBrowsing(false);
+  }
+  function setSong(n) {
+    if (!sheets) sheets=JSON.parse(data.textContent);
+    index=n;
+    cue=-2;
+    lines=sheets[n];
+    sheet.setAttribute('aria-label',tracks[n].title+' 歌词');
+    rows=lines.map(([,text])=>{
+      if (!text) return null;
+      const p=document.createElement('p');
+      const halves=text.split(', ');
+      p.textContent=halves.length===2 && halves.every(s=>s.length>=10&&s.length<=29)
+        ? halves.join(',\n') : text;
+      return p;
+    });
+    setMode(full);
+    words.scrollTop=0;
+  }
+  function follow(smooth) {
+    if (!full || manual) return;
+    const p=rows[cue] || rows.slice(cue+1).find(Boolean) || words.lastElementChild;
+    if (!p) return;
+    const prev=p.previousElementSibling;
+    const h=words.clientHeight;
+    let top=p.offsetTop-(h-p.offsetHeight)*.43;
+    if (prev && h>p.offsetHeight*4) {
+      top=prev.offsetTop-h*.08;
+      if (p.offsetTop-top<h*.18 && prev.previousElementSibling)
+        top=prev.previousElementSibling.offsetTop-h*.08;
+    }
+    top=Math.max(0,top);
+    if (smooth && !quiet.matches && words.scrollTo) words.scrollTo({top,behavior:'smooth'});
+    else words.scrollTop=top;
+  }
+  // The audio clock is authoritative even after a seek or a switch of file.
+  // Only the active line changes. Never run a second animation clock for text.
+  function update(force=false) {
+    if (!opened || index!==player.shownIndex || slot.dataset.rest==='no') return;
+    const now=audio.currentTime;
+    let n=-1;
+    while (n+1<lines.length && lines[n+1][0]<=now) n++;
+    if (cue===n && !force) return;
+    rows[cue]?.classList.remove('current');
+    cue=n;
+    if (full) {
+      rows[cue]?.classList.add('current');
+      follow(!force);
+      return;
+    }
+    const p=rows[cue] || document.createElement('p');
+    if (!rows[cue]) p.textContent=cue<=0?'前奏':cue===rows.length-1?'尾奏':'间奏';
+    words.replaceChildren(p);
+    p.style.fontSize='';
+    let size=parseFloat(getComputedStyle(p).fontSize);
+    while (p.offsetHeight>words.clientHeight && size>13) {
+      size-=.5;
+      p.style.fontSize=size+'px';
+    }
+    if (!force && !quiet.matches) p.animate?.([{opacity:.3},{opacity:1}],{duration:175});
+  }
+  // Measure the settled jacket, never the moving boards during a drag.
+  function place() {
+    frame=0;
+    const n=player.shownIndex;
+    key.hidden=n<0 || !tracks[n]?.src || (n===bonusIndex && !player.hasBonus);
+    const rest=!key.hidden && !slip.hasAttribute('inert') && !desk.classList.contains('turning');
+    slot.dataset.rest=rest?'yes':'no';
+    if (!rest || !opened) return;
+    if (index!==n) setSong(n);
+    const zone=desk.getBoundingClientRect(), controls=slip.getBoundingClientRect();
+    const face=desk.dataset.face;
+    const board=$(face==='inside'?'#liner':face==='back'?'#back':'#front').getBoundingClientRect();
+    const width=Math.min(board.width*.962,480);
+    const bottom=controls.top-zone.top, height=Math.min(board.height*.97,bottom-10);
+    const peek=clamp(78,board.height*.306,124), head=clamp(21,peek*.30,36);
+    const center=face==='inside'?board.left+board.width/2:controls.left+controls.width/2;
+    sheet.style.setProperty('--slide',px(full?0:height-peek));
+    sheet.style.setProperty('--head',px(head));
+    sheet.style.setProperty('--verse',px(peek-head-7));
+    sheet.style.setProperty('--lyrics-size',clamp(15,width/(full?16.45:14.9),full?24:26)+'px');
+    slot.style.width=px(width+18);
+    slot.style.height=px(height+12);
+    slot.style.left=px(center-zone.left-width/2-9);
+    slot.style.top=px(bottom-height-12);
+    update(true);
+  }
+  function refresh() {
+    if (!frame) frame=requestAnimationFrame(place);
+  }
+  function setBrowsing(reading) {
+    if (reading && (!full || manual)) return;
+    manual=reading;
+    sheet.classList.toggle('browsing',reading);
+    back.hidden=!reading;
+    pull.setAttribute('aria-label',reading?'回到当前句':full?'收起整页歌词':'展开整页歌词');
+  }
+  function togglePaper() {
+    if (manual) { setBrowsing(false); follow(true); return }
+    setMode(!full);
+    place();
+  }
+  for (const ev of ['wheel','touchmove']) words.addEventListener(ev,()=>setBrowsing(true),{passive:true});
+  words.addEventListener('keydown',e=>{
+    if (['ArrowDown','ArrowUp','PageDown','PageUp','Home','End'].includes(e.key)) setBrowsing(true);
+  });
+  sheet.addEventListener('pointerdown',e=>{
+    if (!e.isPrimary || e.button!==0 || (full&&!pull.contains(e.target))) return;
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+    try { sheet.setPointerCapture(e.pointerId) } catch {}
+  });
+  sheet.addEventListener('pointerup',e=>{
+    if (pointer?.id!==e.pointerId) return;
+    const dy=e.clientY-pointer.y, dx=e.clientX-pointer.x;
+    pointer=null;
+    if (Math.hypot(dx,dy)<9 || (Math.abs(dx)<Math.abs(dy) && (full?dy>18:dy< -18))) togglePaper();
+  });
+  for (const ev of ['pointercancel','lostpointercapture']) sheet.addEventListener(ev,()=>{pointer=null});
+  pull.addEventListener('click',e=>{if(e.detail===0)togglePaper()});
+  function toggle() {
+    opened=!opened;
+    if (!opened) setBrowsing(false);
+    key.setAttribute('aria-expanded',String(opened));
+    sheet.toggleAttribute('inert',!opened);
+    sheet.setAttribute('aria-hidden',String(!opened));
+    pull.tabIndex=opened?0:-1;
+    words.tabIndex=opened && full?0:-1;
+    place();
+  }
+  key.addEventListener('click',toggle);
+  document.addEventListener('keydown',e=>{
+    if (e.key==='Escape' && opened && !slip.hasAttribute('inert')) {
+      e.stopImmediatePropagation();
+      toggle();
+      key.focus({preventScroll:true});
+    }
+  },true);
+  audio.addEventListener('timeupdate',()=>update());
+  audio.addEventListener('seeked',()=>{setBrowsing(false);update(true)});
+  audio.addEventListener('pause',()=>update());
+  audio.addEventListener('loadedmetadata',refresh);
+  document.addEventListener('trackchange',refresh);
+  const observer=new MutationObserver(refresh);
+  observer.observe(desk,{attributes:true,attributeFilter:['data-face','class']});
+  observer.observe(slip,{attributes:true,attributeFilter:['class','inert']});
+  if (window.ResizeObserver) new ResizeObserver(refresh).observe(desk);
+  else window.addEventListener('resize',refresh);
+  pull.tabIndex=-1;
+  place();
 })();
 </script>
 </body>

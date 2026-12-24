@@ -11,23 +11,28 @@ const player = (() => {
   const song = $('#song'), slip = $('#slip'), seek = $('.progress input');
   const playButton = $('[data-do="play"]'), refresh = $('.refresh');
   const elapsed = $('.elapsed'), duration = $('.duration'), message = $('.message');
-  const editionKey = 'sorry-music.a-star-is-bored.2026.bonus';
-  const secondsKey = editionKey+'.seconds';
-  const unlockSeconds = 25;
-  let earned = false, heard = 0, lastPosition = null;
-  try {
-    earned = localStorage.getItem(editionKey)==='05';
-    const saved = Number(localStorage.getItem(secondsKey));
-    if (saved>0 && saved<unlockSeconds) heard=saved;
-  } catch { /* Private WebViews may deny storage. */ }
   const embedded = window.localPressing;
+  const gift = $('#gift'), status = $('#edition-status');
+  // The former 25-second edition must not open a new Christmas present.
+  const editionKey = 'sorry-music.a-star-is-bored.2026.gift';
+  const secondsKey = editionKey+'.seconds';
+  const halfway = tracks.slice(0,bonusIndex).reduce((sum,{id})=>
+    sum + (embedded?.audio?.[id+'.mp3']?.duration || 0),0)/2;
+  let earned = false, wrapped = false, heard = 0, lastPosition = null, savedAt = 0;
+  try {
+    const state = localStorage.getItem(editionKey);
+    earned = state==='05';
+    wrapped = state==='wrapped';
+    const saved = Number(localStorage.getItem(secondsKey));
+    if (saved>0 && saved<=halfway) heard=savedAt=saved;
+  } catch { /* Private WebViews may deny storage. */ }
   const delivery = albumDelivery(song);
   const valid = seconds => Number.isFinite(seconds) && seconds > 0;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
   let index = -1, available = [];
   let revision=0, wantsPlay=false, failure=false, timer, lastRelease, checking=false;
   let urls=[], sourceIndex=0, loadTime=0, loadedQuickly=false, stallTimer, seekTime=-Infinity;
-  let resumeAt=0, firstPlay=0, lastStall=-Infinity;
+  let resumeAt=0, firstPlay=0, lastStall=-Infinity, lastData=0, bufferedEnd=0;
   let recoveryTimer=0, buffering=false, reconnected=false;
   function clearStall() {
     clearTimeout(stallTimer);
@@ -48,6 +53,11 @@ const player = (() => {
   function warmNext() {
     if (song.paused || !wantsPlay || song.seeking || !valid(song.duration)) return;
     const spans=song.buffered;
+    const end=spans.length ? spans.end(spans.length-1) : 0;
+    if (end!==bufferedEnd) {
+      bufferedEnd=end;
+      lastData=performance.now();
+    }
     if (!spans.length || spans.start(0)>.1 || spans.length!==1 || spans.end(0)<song.duration-.12) return;
     if (performance.now()-loadTime<18000) loadedQuickly=true;
     if (!loadedQuickly || song.duration-song.currentTime>24) return;
@@ -62,19 +72,35 @@ const player = (() => {
   function refreshList(first = false) {
     const before = hasBonus();
     available = tracks.flatMap((track,i) => track.src && (i!==bonusIndex || earned) ? [i] : []);
+    if (gift) gift.hidden=!(wrapped && !earned && tracks[bonusIndex].src);
     if (before!==hasBonus()) document.dispatchEvent(new CustomEvent('editionchange',{detail:{first}}));
   }
-  function unlock() {
-    earned = true;
+  function saveEdition(value) {
     try {
-      localStorage.setItem(editionKey,'05');
+      localStorage.setItem(editionKey,value);
       localStorage.removeItem(secondsKey);
-    } catch { /* The track stays available in this tab. */ }
+    } catch { /* Keep the edition in this tab if storage is disabled. */ }
+  }
+  function openGift() {
+    if (earned || !wrapped || !tracks[bonusIndex].src) return false;
+    earned=true;
+    wrapped=false;
+    saveEdition('05');
     refreshList(true);
+    // Start during the gesture so a mobile browser can authorize playback.
+    select(bonusIndex,true);
+    return true;
   }
   window.addEventListener('storage',event=>{
-    if (event.key!==editionKey || event.newValue!=='05' || earned) return;
-    earned = true;
+    if (earned) return;
+    if (event.key===secondsKey && !wrapped) {
+      const total=Number(event.newValue);
+      if (total>heard && total<=halfway) heard=savedAt=total;
+      return;
+    }
+    if (event.key!==editionKey || !['05','wrapped'].includes(event.newValue)) return;
+    earned=event.newValue==='05';
+    wrapped=!earned;
     refreshList();
   });
 
@@ -199,7 +225,8 @@ const player = (() => {
     lastPosition=null;
     cancelRecovery();
     revision++;
-    loadTime=performance.now();
+    loadTime=lastData=performance.now();
+    bufferedEnd=0;
     loadedQuickly=false;
     firstPlay=0;
     lastStall=-Infinity;
@@ -218,18 +245,27 @@ const player = (() => {
   // Count movement between seeks. A replay counts again, a jump never does.
   // The media clock stops on its own while paused or waiting for the network.
   function checkBonus() {
-    if (earned || song.seeking) return;
+    if (earned || wrapped || !halfway || song.seeking || index<0 || index>=bonusIndex) return;
     const now=song.currentTime;
     if (lastPosition!==null) heard+=Math.max(0,now-lastPosition);
     lastPosition=song.paused ? null : now;
-    if (heard>=unlockSeconds && tracks[bonusIndex].src) unlock();
+    if (heard>halfway && tracks[bonusIndex].src) {
+      wrapped=true;
+      saveEdition('wrapped');
+      refreshList();
+      if (status) status.textContent='圣诞礼盒到了，可以拆开了。';
+    } else if (heard-savedAt>=15) storeSeconds();
   }
-  function saveListening() {
-    checkBonus();
-    if (earned || !heard) return;
+  function storeSeconds() {
+    if (earned || wrapped || heard<=savedAt) return;
+    savedAt=heard;
     try {
       if (heard>Number(localStorage.getItem(secondsKey))) localStorage.setItem(secondsKey,String(heard));
     } catch { /* Counting still works without storage. */ }
+  }
+  function saveListening() {
+    checkBonus();
+    storeSeconds();
   }
   function canReduce() {
     return urls[sourceIndex]===current()?.web?.[128] && urls[sourceIndex+1]===current()?.web?.[80];
@@ -395,13 +431,16 @@ const player = (() => {
   song.onseeking = () => {
     lastPosition=null;
     watchStall();
-    seekTime=performance.now();
+    seekTime=lastData=performance.now();
   };
   song.onwaiting = () => {
     document.body.classList.remove('playing');
     updateButtons();
     const now=performance.now();
     if (!firstPlay || song.seeking || now-seekTime<1500) return watchStall();
+    // A silent transfer may have drained seconds of buffered audio before
+    // the first wait. Allow a short grace period for an in-flight chunk.
+    if (!reconnected && now-lastData>3000) return watchStall(360);
     if (!canReduce()) return watchStall(1800);
     // An isolated underrun may recover immediately. Short but recurring
     // starvation, or a very slow first read, calls for the smaller copy.
@@ -464,6 +503,7 @@ const player = (() => {
     get running() { return wantsPlay || (!song.paused && !song.ended && !song.error) },
     get shownIndex() { return index },
     get hasBonus() { return hasBonus() },
+    openGift,
     toggle
   };
 })();

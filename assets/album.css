@@ -349,26 +349,27 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
   position:absolute; bottom:5%; left:50%; transform:translateX(-50%); padding:10px 16px;
   margin:0; background:var(--ink); color:var(--paper); font:14px/1.4 sans-serif; white-space:nowrap;
 }
-.bonus-note {
-  position:absolute; z-index:5; pointer-events:none; margin:0;
-  transform:translate(-50%,-50%); white-space:nowrap;
-  display:flex; align-items:center; gap:.62em; padding:.64em 1em .64em 1.15em;
-  font:clamp(16px,2vmin,18px)/1.4 "Songti SC","Noto Serif CJK SC",SimSun,serif;
-  letter-spacing:.06em; color:var(--paper); background:var(--ink);
-  outline:1px solid #e5bc796b; outline-offset:-3px;
-  box-shadow:0 1px 2px #34221066,0 4px 11px #3524143b;
-  animation:note-in .26s ease-out;
+/* The parcel stays above the rail, separate from the moving sleeve. */
+#gift {
+  position:absolute; z-index:7; right:clamp(3px,1.1vw,18px); top:clamp(4px,18% - 54px,108px);
+  width:clamp(44px,14vw,82px); height:clamp(44px,14vw,82px); touch-action:manipulation;
+  animation:deliver .62s cubic-bezier(.22,.72,.28,1) both;
 }
-.bonus-note::before {
-  content:""; width:.8em; height:.8em; background:#f8c578;
-  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%);
+#gift img {
+  object-fit:contain; filter:drop-shadow(1px 2px 1px #3a1e0e55) drop-shadow(1px 6px 5px #41220f39);
+  transition:transform .18s;
 }
-.bonus-note::after {
-  content:""; position:absolute; inset:0; background:var(--grain); opacity:.065;
+#gift:active img { transform:translateY(2px) scale(.94) }
+@keyframes deliver {
+  from { opacity:0; transform:translateY(-17px) rotate(-8deg) }
+  68% { opacity:1; transform:translateY(2px) rotate(3deg) }
+  to { opacity:1; transform:none }
 }
-.bonus-note.leaving { opacity:0; transition:opacity .32s ease }
-@keyframes note-in {
-  from { opacity:0; transform:translate(-50%,calc(-50% + 5px)) }
+@media (max-height:500px) {
+  #gift { height:clamp(44px,14vh,63px); width:clamp(44px,14vh,63px); top:6px }
+}
+@media (max-height:308px) {
+  #gift { right:54px }
 }
 @media (hover:hover) {
   .song-hit:hover::before { transform:translateY(-50%) }
@@ -426,4 +427,80 @@ svg, img { display:block; pointer-events:none; width:100%; height:100% }
 #songs .song-hit[aria-pressed=true]::before { display:none }
 @media (prefers-reduced-motion:reduce) {
   #latch .brass, #songs .song-hit::after { transition:none }
+}
+
+/* A folded lyric sheet slips out above the playback controls. */
+#slip .lyrics-key {
+  width:auto; height:34px; flex-shrink:0; padding:0 6px; border-radius:1px;
+  font: 15px/1.25 "Songti SC",SimSun,serif; color:var(--ink);
+  white-space:nowrap; letter-spacing:.06em; position:relative;
+}
+#slip .lyrics-key[aria-expanded=true] {color:#a32a20}
+#slip .lyrics-key[aria-expanded=true]::after {
+  content:''; position:absolute; left:6px; right:6px; bottom:4px; height:1px; background:#b53f2e;
+}
+#slip .info {gap:clamp(5px,1.9cqw,10px)}
+#slip .song-space {min-width:0}
+#slip .lyrics-key:focus-visible {outline:1px solid #b78a45}
+#desk.turning #paper-slot,#paper-slot[data-rest=no] {visibility:hidden}
+#paper-slot {
+  position:absolute; z-index:4; padding:12px 9px 0;
+  overflow:hidden; pointer-events:none;
+}
+#desk #leaflet {
+  --wine:#a6251e; --brass:#b27d31;
+  width:100%; height:100%; overflow:hidden; position:relative;
+  color:var(--ink);
+  background:linear-gradient(180deg,#ffffed50 0%,transparent 60%,#b68b500c 94%,#613d161c),
+     linear-gradient(100deg,#f1e4c6,#fff4de 25%,#faefd7 72%,#f3e4c8);
+  box-shadow:0 0 0 .65px #644b2380, 1px -3px 8px #21180952, inset 0 1px 0 #fffff5;
+  border-radius:2px 2px 0 0; pointer-events:auto;
+  transition:transform .36s cubic-bezier(.2,.76,.24,1);
+  transform:translateY(var(--slide));
+}
+#desk #leaflet::before{
+  position:absolute; inset:0; pointer-events:none; content:''; background:var(--grain); opacity:.078; mix-blend-mode:multiply;
+}
+#desk #leaflet[aria-hidden=true] {transform:translateY(calc(100% + 15px));pointer-events:none}
+#leaflet .ornament {display:flex; align-items:center; justify-content:center; gap:12px; height:var(--head); width:100%; touch-action:none; flex:none}
+#leaflet .ornament:focus-visible {outline-offset:-4px}
+#leaflet .ornament::before,#leaflet .ornament::after {
+  content:''; width:24%; height:1px; background:#b0843b99;
+}
+#leaflet .gold {width:12px; height:12px; background:#b68133;
+  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%)}
+#leaflet .words {font-family:Georgia,"Times New Roman","Songti SC",serif}
+.strip #leaflet {display:flex; flex-direction:column; align-items:center; padding:0 8px}
+.strip #leaflet .words {display:flex; width:100%;height:var(--verse);flex:none;align-items:center;justify-content:center; text-align:center;touch-action:none;cursor:n-resize}
+.strip #leaflet p {margin:0; font-size:var(--lyrics-size); line-height:1.23; letter-spacing:-.012em; text-wrap:balance}
+.strip #leaflet .ornament::before,.strip #leaflet .ornament::after {width:16%}
+.strip #leaflet .gold {width:10px;height:10px}
+#leaflet p {white-space:pre-line}
+.sheet #leaflet {padding:0 0 9px;display:flex;flex-direction:column}
+.sheet #leaflet .ornament {height:clamp(28px,14%,55px)}
+.sheet #leaflet.browsing .ornament::before,.sheet #leaflet.browsing .ornament::after{width:14%}
+.sheet #leaflet.browsing .gold {display:none}
+.sheet #leaflet .return {color:#a32a20; font-size:14px; line-height:1.3}
+.sheet #leaflet .words {
+   position:relative; flex:auto; min-height:0; margin:0 4%;
+   overflow-y:auto; scrollbar-width:none; touch-action:pan-y; overscroll-behavior:contain;
+   font-size:var(--lyrics-size); line-height:1.23; scroll-behavior:auto;
+   -webkit-mask-image:linear-gradient(to bottom, transparent 4%,#000 9%,#000 87%,transparent 95%);
+   mask-image:linear-gradient(to bottom, transparent 4%,#000 9%,#000 87%,transparent 95%);
+}
+.sheet #leaflet .words::-webkit-scrollbar {display:none}
+.sheet #leaflet p {
+  position:relative; padding:0; margin:0 4% .48em 10%; color:#354939; text-wrap:balance;
+  transition:color .2s; overflow-wrap:break-word;
+}
+.sheet #leaflet p:first-child {margin-top:13%}
+.sheet #leaflet p:last-child {margin-bottom:13%}
+.sheet #leaflet p.current {color:var(--wine)}
+.sheet #leaflet p.current::before{
+  content:''; width:.52em; height:.52em; background:var(--wine); position:absolute; left:-.98em; top:.31em;
+  clip-path:polygon(50% 0,62% 34%,100% 36%,70% 59%,80% 96%,50% 75%,20% 96%,30% 59%,0 36%,38% 34%);
+}
+@media(max-width:350px){
+  #slip .lyrics-key{font-size:14px;padding:0 4px}
+  #slip .info .number{padding-right:5px}
 }
